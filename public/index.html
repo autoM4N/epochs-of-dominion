@@ -30,7 +30,9 @@
 <div id="share"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
 <main id="menu"><div id="loading"><h1>Epochs of Dominion</h1><p>Raising the world…</p></div></main>
 <script type="module">
-import('./js/main.js').catch(e => { document.getElementById('loading').innerHTML = '<h1>Epochs of Dominion</h1><p>The game could not start. It needs WebGL and a connection to cdn.jsdelivr.net.</p><p class="small"></p>'; document.querySelector('#loading .small').textContent = e.message; });
+let tr = false; try { tr = (localStorage.getItem('eod-lang') || (/^tr\b/i.test(navigator.language) ? 'tr' : 'en')) === 'tr'; } catch { }
+if (tr) document.querySelector('#loading p').textContent = 'Dünya kuruluyor…';
+import('./js/main.js').catch(e => { document.getElementById('loading').innerHTML = '<h1>Epochs of Dominion</h1><p>' + (tr ? 'Oyun başlatılamadı. WebGL desteği ve cdn.jsdelivr.net bağlantısı gerekiyor.' : 'The game could not start. It needs WebGL and a connection to cdn.jsdelivr.net.') + '</p><p class="small"></p>'; document.querySelector('#loading .small').textContent = e.message; });
 </script>
 </body>
 </html>
