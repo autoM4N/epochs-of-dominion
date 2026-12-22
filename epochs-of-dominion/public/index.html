@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Epochs of Dominion</title>
+<meta name="claude:search" content="Epochs of Dominion is a real-time strategy game with an isometric 3D view, in the spirit of Rise of Nations. Found cities, push national borders, research and advance through eight ages from bowmen to missiles. Play skirmishes and a campaign against computer rivals, or a live multiplayer match with friends.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Marcellus&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="box"></div>
+<div id="hud" hidden>
+  <header id="top"><div id="res"></div><div id="status"></div><div id="sys"></div></header>
+  <aside id="rivals"></aside>
+  <div id="advice"></div>
+  <div id="feed" role="log" aria-live="polite"></div>
+  <div id="chatbar" hidden><input id="chatin" maxlength="160" placeholder="Message to everyone" aria-label="Chat message"></div>
+  <div id="hero"></div>
+  <footer id="bottom">
+    <div id="mapbox"><canvas id="mini" width="220" height="220" aria-label="Minimap"></canvas><div id="quick"></div></div>
+    <section id="info"></section>
+    <section id="cmds"></section>
+  </footer>
+  <div id="tip" hidden></div>
+</div>
+<div id="share"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
+<main id="menu"><div id="loading"><h1>Epochs of Dominion</h1><p>Raising the world…</p></div></main>
+<script type="module">
+import('./js/main.js').catch(e => { document.getElementById('loading').innerHTML = '<h1>Epochs of Dominion</h1><p>The game could not start. It needs WebGL and a connection to cdn.jsdelivr.net.</p><p class="small"></p>'; document.querySelector('#loading .small').textContent = e.message; });
+</script>
+</body>
+</html>
