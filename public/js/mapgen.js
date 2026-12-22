@@ -24,12 +24,17 @@ export function genMap(cfg) {
   const terr = new Uint8Array(N * N), n1 = noise(cfg.seed), n2 = noise(cfg.seed + 77), n3 = noise(cfg.seed + 191);
   const c = N / 2, starts = [], off = R.next() * 6.28, rad = N * (type === 'islands' ? .33 : .35);
   for (let i = 0; i < P; i++) { const a = off + i * 2 * PI / P; starts.push([Math.round(c + dcos(a) * rad), Math.round(c + dsin(a) * rad)]); }
-  const lake = { plains: .27, highlands: .24, desert: .2, sea: .24, islands: .3 }[type], rock = { plains: .7, highlands: .6, desert: .68, sea: .69, islands: .71 }[type], wood = { plains: .6, highlands: .6, desert: .7, sea: .59, islands: .58 }[type];
+  if (type === 'continents') { const rows = Math.ceil(P / 2); for (let i = 0; i < P; i++) { const r = Math.floor(i / 2), n = i % 2 ? Math.floor(P / 2) : rows; starts[i] = [Math.round(c + (i % 2 ? 1 : -1) * N * .3), Math.round(c + ((r + .5) / n - .5) * N * .62)]; } }
+  const lake = { plains: .27, highlands: .24, desert: .2, sea: .24, islands: .3, rivers: .22, continents: .24, lakes: .37, tundra: .25, jungle: .25 }[type] ?? .27, rock = { plains: .7, highlands: .6, desert: .68, sea: .69, islands: .71, rivers: .71, continents: .7, lakes: .7, tundra: .67, jungle: .72 }[type] ?? .7, wood = { plains: .6, highlands: .6, desert: .7, sea: .59, islands: .58, rivers: .58, continents: .6, lakes: .6, tundra: .53, jungle: .47 }[type] ?? .6;
+  // Rivers: two meandering bands across the map. Continents: a wavy strait through the middle.
+  const river = (x, y, k) => { const u = k ? (x + y) / 2 : (x - y) / 2 + c, v = k ? (x - y) / 1.414 : (x + y - N) / 1.414, w = dsin(u / N * 9.4 + k * 2) * N * .07 + (n3(u / 30, k * 9) - .5) * N * .09; return Math.abs(v - w + (k ? N * .02 : -N * .02)); };
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, dx = x - c, dy = y - c, d = Math.sqrt(dx * dx + dy * dy), a = n1(x / 22, y / 22), b = n2(x / 15, y / 15), w = n3(x / 9, y / 9);
     let t = LAND;
     if (a < lake) t = WATER; else if (b > rock) t = ROCK; else if (w > wood) t = WOOD;
     if (type === 'sea' && d < N * .17 + (a - .5) * N * .16) t = WATER;
+    if (type === 'rivers' && (river(x, y, 0) < 1.9 + (b - .5) * 2 || river(x, y, 1) < 1.7 + (w - .5) * 2)) t = WATER;
+    if (type === 'continents' && Math.abs(dx + dsin(y / N * 7.3) * N * .06 + (a - .5) * N * .08) < N * .075) t = WATER;
     if (type === 'islands') {
       let m = 1e9; for (const s of starts) { const ex = x - s[0], ey = y - s[1]; m = Math.min(m, Math.sqrt(ex * ex + ey * ey)); }
       const isle = Math.min(m - N * (P > 4 ? .12 : .165), d - N * .07) + (a - .5) * 14;
@@ -41,6 +46,7 @@ export function genMap(cfg) {
   const disc = (cx, cy, r, t, only) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x > 2 && y > 2 && x < N - 3 && y < N - 3 && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) { const i = y * N + x; if (only === undefined || terr[i] === only) terr[i] = t; } };
   // Land corridors between neighbouring starts keep land maps connected
   if (type !== 'islands') for (let i = 0; i < P; i++) { const a0 = off + i * 2 * PI / P; for (let k = 0; k <= 60; k++) { const a = a0 + k / 60 * 2 * PI / P, w = 1 + .12 * dsin(k / 60 * PI * 3); disc(c + dcos(a) * rad * w, c + dsin(a) * rad * w, 2.6, LAND); } }
+  if (cfg.vict === 'koth') disc(c, c, 9, LAND);
   // Fair starting resources
   for (const s of starts) {
     disc(s[0], s[1], 13, LAND);
@@ -56,6 +62,9 @@ export function genMap(cfg) {
   scatter(oil, P + Math.round(N / 14), 12, 17, (x, y) => ({ x, y }));
   scatter(rares, Math.round(N / (type === 'desert' ? 9 : 14)), 13, 15, (x, y) => ({ x, y, t: R.int(8) }));
   scatter(ruins, Math.round(N / 11), 11, 18, (x, y) => ({ x, y }));
+  // Schools of fish: open water a few cells from the shore
+  const fish = [], deep = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (terr[(y + j) * N + x + i] !== WATER) return false; return true; }, shore = (x, y) => { for (let j = -5; j <= 5; j += 5) for (let i = -5; i <= 5; i += 5) { const X = x + i, Y = y + j; if (X > 0 && Y > 0 && X < N && Y < N && terr[Y * N + X] !== WATER) return true; } return false; };
+  for (let k = 0, want = Math.round(N / (type === 'lakes' || type === 'islands' || type === 'sea' ? 4 : 7)); k < want * 50 && fish.length < want; k++) { const x = 5 + R.int(N - 10), y = 5 + R.int(N - 10); if (deep(x, y) && shore(x, y) && far(fish, x, y, 6)) fish.push({ x: x + .5, y: y + .5 }); }
   // Heights at cell corners, purely cosmetic
   const M = N + 1, H = new Float32Array(M * M);
   for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
@@ -64,5 +73,5 @@ export function genMap(cfg) {
     const roll = .35 + (n1(x / 13 + 40, y / 13) - .5) * 1.3; wat /= n; roc /= n;
     H[y * M + x] = Math.max(.12, roll) * (1 - wat) - wat * 1.15 + roc * roc * (1.6 + n3(x / 3, y / 3) * 3.4);
   }
-  return { N, terr, H, starts, oil, rares, ruins };
+  return { N, terr, H, starts, oil, rares, ruins, fish };
 }

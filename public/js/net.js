@@ -2,7 +2,7 @@
 // Each peer keeps one small state object the others can see ("presence"). All data in it is
 // absolute and repeated until acknowledged, so a lost update never matters.
 // One peer is the referee: it orders commands into turns. If it leaves, the best-informed peer takes over.
-import { NATIONS, MAPS, SIZES } from './data.js';
+import { NATIONS, MAPS, SIZES, MODES } from './data.js';
 export const TURN = 2; // ticks per turn
 const LIMIT = 3300; // presence is capped at 4 KiB on claude.ai
 
@@ -20,14 +20,14 @@ export async function connect() {
 const str = (v, n = 20) => String(v ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').slice(0, n), int = (v, a, b) => Math.max(a, Math.min(b, v | 0));
 export function cleanCfg(c) {
   if (!c || !Array.isArray(c.players) || c.players.length < 2 || c.players.length > 8) return null;
-  return { seed: c.seed >>> 0, map: c.map in MAPS ? c.map : 'plains', size: c.size in SIZES ? c.size : 'medium', age: int(c.age, 0, 7), rich: !!c.rich, players: c.players.map(p => ({ name: str(p.name) || 'Player', nation: Object.keys(NATIONS).includes(p.nation) ? p.nation : 'romans', color: int(p.color, 0, 7), team: int(p.team, 0, 7), ai: int(p.ai, 0, 4), peer: str(p.peer, 60) })) };
+  return { seed: c.seed >>> 0, map: c.map in MAPS ? c.map : 'plains', size: c.size in SIZES ? c.size : 'medium', age: int(c.age, 0, 7), rich: !!c.rich, vict: c.vict in MODES ? c.vict : 'standard', peace: int(c.peace, 0, 30), players: c.players.map(p => ({ name: str(p.name) || 'Player', nation: Object.keys(NATIONS).includes(p.nation) ? p.nation : 'romans', color: int(p.color, 0, 7), team: int(p.team, 0, 7), ai: int(p.ai, 0, 4), peer: str(p.peer, 60) })) };
 }
 
 export class Lobby {
   constructor(tr, name) { this.tr = tr; this.name = str(name) || 'Player'; }
   async browse() { this.hall = await this.tr.join('eod-hall'); }
   games() { return this.hall ? this.hall.peers().filter(p => p.d.open && !p.me).map(p => ({ code: str(p.d.open.code, 8), host: str(p.d.open.host), n: int(p.d.open.n, 0, 8), map: MAPS[p.d.open.map]?.name || 'Map' })).filter(g => /^[A-Z0-9]{4}$/.test(g.code)) : []; }
-  async host() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; await this.enter(Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('')); this.isHost = true; this.conf = { map: 'plains', size: 'medium', age: 0, rich: false, ai: 0, aiLevel: 2, coop: false }; this.push(); }
+  async host() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; await this.enter(Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('')); this.isHost = true; this.conf = { map: 'plains', size: 'medium', age: 0, rich: false, ai: 0, aiLevel: 2, coop: false, vict: 'standard', peace: 0 }; this.push(); }
   async join(code) { await this.enter(code.toUpperCase()); this.isHost = false; }
   async enter(code) { this.code = code; this.g = await this.tr.join('eod-' + code.toLowerCase()); this.mine = { name: this.name, nation: Object.keys(NATIONS)[Math.floor(Math.random() * 8)], at: Date.now() }; this.g.presence({ me: this.mine }); }
   set(p) { Object.assign(this.mine, p); this.g.presence({ me: { ...this.mine } }); }
@@ -39,7 +39,7 @@ export class Lobby {
     for (let i = 0; i < c.ai && players.length < 8; i++) { const n = names[i % names.length] || 'romans'; players.push({ name: NATIONS[n].leader, nation: n, color: players.length, team: c.coop ? 1 : players.length, ai: c.aiLevel, peer: '' }); }
     // Teams chosen in the lobby share a number that no solo player uses
     if (!c.coop) { const used = {}; l.forEach((p, i) => { if (p.team) { used[p.team] ??= i; players[i].team = used[p.team]; } else players[i].team = i; }); }
-    const cfg = cleanCfg({ seed: Math.floor(Math.random() * 4e9), map: c.map, size: c.size, age: c.age, rich: c.rich, players }); if (!cfg) return null; this.g.presence({ go: cfg, conf: null }); this.hall?.presence({ open: null }); return cfg;
+    const cfg = cleanCfg({ seed: Math.floor(Math.random() * 4e9), map: c.map, size: c.size, age: c.age, rich: c.rich, vict: c.vict, peace: c.peace, players }); if (!cfg) return null; this.g.presence({ go: cfg, conf: null }); this.hall?.presence({ open: null }); return cfg;
   }
   started() { const h = this.g?.peers().find(p => p.d.go); return h ? { cfg: cleanCfg(h.d.go), host: h.id } : null; }
   leave() { this.g?.leave(); this.hall?.leave(); this.g = this.hall = null; }

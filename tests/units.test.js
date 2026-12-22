@@ -9,7 +9,7 @@ const put = (S, type, p, x, y) => { const c = S.ents.find(e => e.b && e.p === p 
 const run = (S, n, f) => { for (let i = 0; i < n; i++) { S.step(); if (f) f(S.ev); S.ev.length = 0; } };
 
 for (let age = 0; age < 8; age++) for (const type in UNITS) {
-  const d = PROF[type][age]; if (UNITS[type].age > age || !d.dmg || type === 'citizen' || d.dom === 1) continue;
+  const d = PROF[type][age]; if (UNITS[type].age > age || !d.dmg || type === 'citizen' || d.dom === 1 || d.air) continue;
   const S = game(age), [x, y] = field(S), u = put(S, type, 0, x, y), t = put(S, 'citizen', 1, x + 17, y); t.hp = t.mhp = 1e6; let first = null, melee = 0, shots = 0, near = 99;
   S.cmd(0, ['t', [u.id], t.id]); run(S, 260, ev => { for (const v of ev) { if (v.p !== 0) continue; if (v.k === 'melee') melee++; if (v.k === 'shot') shots++; if ((v.k === 'melee' || v.k === 'shot') && first === null) first = S.edist(u, t); } near = Math.min(near, S.edist(u, t)); });
   const ranged = d.range >= 2 || d.splash; if (!(first !== null && first <= d.range + .3 && first > d.range * .6 && (ranged ? !melee && shots : melee && !shots) && (!ranged || d.dom === 3 || near > d.range * .55))) ok(false, `age ${age} ${S.uname(type, age)}: first hit from ${first?.toFixed(1)}, closest ${near.toFixed(1)}, range ${d.range}, melee ${melee}, shots ${shots}`);

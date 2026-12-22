@@ -66,3 +66,29 @@ svg.i{width:20px;height:20px;flex:none;fill:currentColor;vertical-align:-4px}
 @media(max-width:1180px){#cmds{grid-template-columns:repeat(6,50px)}#cmds button{width:50px;height:50px}#mapbox,#mini{width:190px;height:190px}#tip{bottom:210px}#res{gap:9px}.r{min-width:62px}#rivals{top:64px}}
 @media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}#top{gap:6px 10px;padding:3px 8px;flex-wrap:wrap}#res{gap:3px 10px}.r{min-width:52px;grid-template-columns:18px auto}.r svg{width:18px;height:18px}.r b{font-size:16px}#status{gap:9px;margin-left:0;font-size:14px}#status .age{font-size:16px}#rivals{display:none}#advice{top:auto;bottom:calc(100% - 172px);max-width:92vw;font-size:14px;padding:5px 10px}#feed{top:140px;max-width:70vw}#bottom{flex-wrap:wrap;padding:0 6px 6px;gap:6px}#mapbox,#mini{width:128px;height:128px}#info{flex:1 1 0;min-height:0;max-height:140px;overflow:auto;padding:7px}.one{grid-template-columns:56px 1fr;gap:8px}.one>img{width:56px;height:56px}.one h3{font-size:18px}.one p{font-size:14px}#cmds{flex:1 0 100%;grid-template-columns:repeat(auto-fill,46px);min-height:0;max-height:160px;overflow:auto;touch-action:pan-y}#cmds button{width:46px;height:46px}#cmds kbd{display:none}#tip{left:6px;right:6px;width:auto;bottom:310px}#sys button{height:32px;min-width:32px;padding:0 6px}.title{background:linear-gradient(#0b1f1be0,#0b1f1b66)}.many button{width:46px;height:46px}#quick button{height:38px;min-width:38px;padding:0 5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.dip{display:grid;grid-template-columns:14px minmax(150px,1fr) auto;gap:6px 12px;align-items:center;background:#1c4037;border-radius:9px;padding:10px 12px;margin-bottom:8px}
+.dip.dead{opacity:.45}
+.dip>i{width:14px;height:14px;border-radius:3px}
+.dip b{font:20px var(--title);display:block}
+.dip span{color:var(--soft);font-size:15px}
+.dip em{font-style:normal;font-weight:700;padding:3px 10px;border-radius:12px;background:#2d5d50;white-space:nowrap}
+.dip em.war{background:#8c2d18}.dip em.ally{background:#2b6b46}
+.dip .acts,.dip .gifts{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px}
+.dip button{min-height:36px;border:0;border-radius:7px;background:#f5edd8;color:#17322b;font:600 15px "Alegreya Sans",sans-serif;padding:4px 12px;display:inline-flex;gap:5px;align-items:center}
+.dip button svg{width:18px;height:18px}
+.dip button.main{background:var(--red);color:#fff}.dip button.warb{background:#5a1e12;color:#fff}
+.dip button:disabled{opacity:.45}
+.dip .gifts button{background:#2d5d50;color:var(--ink)}
+.world{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media (max-width:900px){.world{grid-template-columns:1fr}}
+.wmap{width:100%;background:radial-gradient(ellipse at 50% 45%,#1f4a5a,#0d2630);border-radius:12px;border:2px solid var(--line)}
+.wmap line{stroke:#9fc3c0;stroke-width:3;stroke-dasharray:6 6;opacity:.45}
+.wmap .land circle{stroke:#0c1f1c;stroke-width:3;transition:stroke .15s}
+.wmap .land text{fill:#f5edd8;font:600 15px "Alegreya Sans",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0c1f1c;stroke-width:3px}
+.wmap .land text.star{font-size:20px;fill:#ffd15c}
+.wmap .land{cursor:pointer}
+.wmap .land.can circle{stroke:#ffd15c;stroke-width:4}
+.wmap .land.sel circle{stroke:#fff;stroke-width:6}
+.wside{background:#16332dee;border-radius:12px;padding:16px}
+.wside .log p{margin:4px 0;color:var(--soft);font-size:15px}
+.wside .won{background:#2b6b46;padding:8px 10px;border-radius:8px;font-weight:700}

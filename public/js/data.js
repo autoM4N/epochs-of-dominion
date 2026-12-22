@@ -24,6 +24,10 @@ export const UNITS = {
   fighter: { names: ['', '', '', '', '', '', 'Fighter', 'Jet Fighter'], cls: 'fighter', cost: 'm120 o90 w40', hp: 60, dmg: 9, range: 3.5, rof: 6, spd: 7, time: 18, age: 6, from: 'airbase', pop: 2, r: .7, dom: 3, aa: 1, sight: 13, desc: 'Clears the skies and harasses troops on the ground.' },
   bomber: { names: ['', '', '', '', '', '', 'Bomber', 'Stealth Bomber'], cls: 'bomber', cost: 'm180 o140 w80', hp: 90, dmg: 42, range: 1.5, rof: 26, spd: 5, time: 26, age: 6, from: 'airbase', pop: 3, r: 1, dom: 3, splash: 2.2, desc: 'Flattens buildings and massed troops. Defenseless against fighters.' },
   gunship: { names: ['', '', '', '', '', '', 'Gunship', 'Attack Helicopter'], cls: 'heli', cost: 'm140 o110 w50', hp: 85, dmg: 15, range: 5.5, rof: 10, spd: 4.2, time: 20, age: 6, from: 'airbase', pop: 2, r: .8, dom: 3, desc: 'Hovers over the field and fires rockets.' },
+  lcav: { names: ['Horse Archers', 'Horse Archers', 'Mounted Archers', 'Carabineers', 'Hussars', 'Armored Car', 'Fighting Vehicle', 'Assault Vehicle'], cls: 'lcav', cost: 'f55 w45', hp: 105, dmg: 8, range: 4.5, rof: 12, spd: 3.8, time: 13, age: 0, from: 'stable', pop: 1, r: .58, sight: 11, desc: 'Fast mounted archers. Raid citizens, wagons and siege engines, and stay away from spears.' },
+  aa: { names: ['', '', '', '', '', 'AA Gun', 'Mobile SAM', 'Laser Air Defense'], cls: 'aa', cost: 'm90 w60', hp: 130, dmg: 15, range: 8.5, rof: 9, spd: 1.9, time: 16, age: 5, from: 'siegeworks', pop: 2, r: .62, aa: 1, air: 1, mech: 1, turret: 1, sight: 13, desc: 'Shoots down aircraft from long range. Cannot fire at ground targets.' },
+  spy: { names: ['', 'Spy', 'Spy', 'Spy', 'Spy', 'Agent', 'Agent', 'Agent'], cls: 'support', cost: 'w90 k40', hp: 60, dmg: 0, range: 0, rof: 10, spd: 2.7, time: 14, age: 1, from: 'city', pop: 1, r: .32, sight: 12, stealth: 1, limit: 4, desc: 'Invisible to rivals unless near their scouts, spies, towers, forts or cities. Bribes enemy units over to your side.' },
+  fishboat: { names: ['Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Trawler', 'Trawler', 'Trawler'], cls: 'support', cost: 't55', hp: 90, dmg: 0, range: 0, rof: 10, spd: 2.3, time: 10, age: 0, from: 'dock', pop: 1, r: .6, dom: 1, desc: 'Fishes at schools of fish for food. Finds work by itself. Defenseless.' },
   general: { names: ['', '', 'Warlord', 'Marshal', 'Field Marshal', 'General', 'General', 'Supreme Commander'], cls: 'support', cost: 'f150 w150', hp: 190, dmg: 0, range: 0, rof: 10, spd: 3, time: 28, age: 2, from: 'fort', pop: 1, r: .5, limit: 2, desc: 'Nearby troops deal 15% more damage and take 10% less. Can order a forced march.' },
 };
 // What an age changes beyond strength. Each entry adds to the ones before it, so a unit fights the way it looks.
@@ -43,29 +47,34 @@ export const EVO = {
     6: { range: 13, spd: 2.3, splash: 2.1, rof: 38, dmg: 38, mech: 1, sight: 12, desc: 'Rocket salvos that blanket an area. Helpless up close.' }, 7: { range: 14 },
   },
   supply: { 5: { spd: 2.8, mech: 1 } }, caravan: { 5: { spd: 3.3, mech: 1 } }, general: { 5: { spd: 3.6, mech: 1 } },
+  lcav: { 3: { range: 5, dmg: 9, desc: 'Mounted gunmen. Raid citizens, wagons and artillery.' }, 5: { range: 5.5, rof: 8, dmg: 7.5, spd: 4.3, mob: 1, mech: 1, turret: 1, r: .62, desc: 'A fast armored car with a turret gun. Fires on the move and hunts artillery.' }, 6: { range: 6, spd: 4.5 }, 7: { range: 6.5 } },
+  aa: { 6: { range: 10, rof: 14, dmg: 26, spd: 2.6, desc: 'Guided missiles that bring down aircraft from far away. Cannot fire at ground targets.' }, 7: { range: 11.5 } },
+  fishboat: { 5: { spd: 2.8, mech: 1 } }, spy: { 5: { spd: 3.2 } },
   ship: { 5: { range: 8.5, turret: 1, desc: 'Steel warship with turning guns. Sinks transports and shells the coast.' }, 6: { range: 9.5, spd: 2.9 }, 7: { range: 11 } },
 };
 export const PROF = {}; for (const t in UNITS) { let p = UNITS[t]; PROF[t] = []; for (let a = 0; a < 8; a++) PROF[t].push(p = { ...p, ...EVO[t]?.[a] }); }
 // Engines need fuel: extra oil per unit from the given age
-export const FUEL = { cav: [5, 25], ship: [5, 25], siege: [6, 25] };
+export const FUEL = { cav: [5, 25], ship: [5, 25], siege: [6, 25], lcav: [5, 15], aa: [6, 20] };
 const MODERN = {
-  stable: ['Tank Factory', 'Builds tanks.'], siegeworks: ['Artillery Works', 'Builds artillery and supply trucks.'], dock: ['Naval Yard'], camp: ['Lumber Mill'], guild: ['Industrial Works'], tower: ['Gun Turret'], market: ['Trade Center', 'Earns wealth, sends out trade trucks and exchanges resources.'],
+  stable: ['Tank Factory', 'Builds tanks and armored cars.'], granary: ['Food Processing Plant'], smelter: ['Steel Mill'], lumberyard: ['Sawmill'], siegeworks: ['Artillery Works', 'Builds artillery and supply trucks.'], dock: ['Naval Yard'], camp: ['Lumber Mill'], guild: ['Industrial Works'], tower: ['Gun Turret'], market: ['Trade Center', 'Earns wealth, sends out trade trucks and exchanges resources.'],
 };
 export const bname = (t, age) => age > 4 && MODERN[t]?.[0] || BUILDINGS[t].name, bdesc = (t, age) => age > 4 && MODERN[t]?.[1] || BUILDINGS[t].desc;
-export const CLASS = { worker: 'citizens', inf: 'infantry', arch: 'ranged infantry', cav: 'cavalry', armor: 'tanks', siege: 'artillery', ship: 'ships', fighter: 'fighters', bomber: 'bombers', heli: 'helicopters', bld: 'buildings', support: 'wagons' };
+export const CLASS = { worker: 'citizens', inf: 'infantry', arch: 'ranged infantry', cav: 'cavalry', lcav: 'light cavalry', aa: 'anti-aircraft', armor: 'tanks', siege: 'artillery', ship: 'ships', fighter: 'fighters', bomber: 'bombers', heli: 'helicopters', bld: 'buildings', support: 'wagons' };
 export const RANKS = ['Recruit', 'Veteran', 'Elite', 'Legendary'], RANK_XP = [0, 3, 8, 16];
 // attacker class -> defender class multiplier
 export const VS = {
   worker: { bld: .15 },
-  inf: { cav: 1.9, arch: .8, siege: 1.3, bld: .13, armor: 1.45 },
-  arch: { inf: 1.5, cav: .65, siege: .6, bld: .06, fighter: 1.4, bomber: 1.8, armor: .4, heli: 1.4 },
-  cav: { arch: 1.9, siege: 2.4, worker: 1.6, support: 1.6, inf: .75, bld: .1, armor: .6 },
-  armor: { arch: 1.5, siege: 2, worker: 1.4, support: 1.5, cav: 1.3, inf: .85, bld: .45, ship: .7 },
-  heli: { armor: 2.2, siege: 1.6, ship: 1.2, support: 1.4, arch: .75, bld: .35 },
+  inf: { cav: 1.9, lcav: 1.6, arch: .8, siege: 1.3, bld: .13, armor: 1.45, aa: 1.3 },
+  arch: { inf: 1.5, lcav: .8, cav: .65, siege: .6, bld: .06, fighter: 1.4, bomber: 1.8, armor: .4, heli: 1.4 },
+  cav: { arch: 1.9, lcav: 1.5, siege: 2.4, worker: 1.6, support: 1.6, inf: .75, bld: .1, armor: .6, aa: 1.6 },
+  lcav: { siege: 1.9, worker: 1.9, support: 1.9, arch: 1.25, aa: 1.6, inf: .7, cav: .7, bld: .08, armor: .5 },
+  aa: { fighter: 3, bomber: 3.4, heli: 3 },
+  armor: { arch: 1.5, lcav: 1.4, siege: 2, worker: 1.4, support: 1.5, cav: 1.3, inf: .85, bld: .45, ship: .7, aa: 1.8 },
+  heli: { armor: 2.2, lcav: 1.6, aa: .5, siege: 1.6, ship: 1.2, support: 1.4, arch: .75, bld: .35 },
   siege: { bld: 2.9, inf: .8, cav: .5, ship: 1.2, armor: .7 },
   ship: { bld: 1.1, inf: .8, arch: .8, cav: .8 },
   fighter: { fighter: 2, bomber: 3.2, heli: 2.8, bld: .1, inf: .8, armor: .6 },
-  bomber: { bld: 2.6, siege: 1.5, ship: 1.4, armor: 1.4 },
+  bomber: { bld: 2.6, siege: 1.5, ship: 1.4, armor: 1.4, aa: 1.2 },
   bld: { siege: .6, ship: .8 }, support: {},
 };
 
@@ -85,6 +94,10 @@ export const BUILDINGS = {
   guild: { name: 'Guildhall', size: 3, cost: 't120 m60', hp: 600, time: 22, age: 1, limit: 1, desc: 'Improves farming, logging, mining and your army\'s weapons and armor.' },
   siegeworks: { name: 'Siege Works', size: 4, cost: 't170 m60', hp: 750, time: 26, age: 1, desc: 'Builds siege engines and supply wagons.' },
   fort: { name: 'Fort', size: 4, cost: 't150 m260', hp: 2200, time: 42, age: 2, atk: 1, dmg: 20, range: 9, rof: 8, sight: 14, border: 13, limit: 4, desc: 'A stronghold that trains generals, extends the border and worsens attrition.' },
+  granary: { name: 'Granary', size: 3, cost: 't90 w20', hp: 500, time: 18, age: 0, per: 1, boost: 0, desc: 'Food gathering +10%. One per city.' },
+  lumberyard: { name: 'Lumber Yard', size: 3, cost: 'f80 w20', hp: 500, time: 18, age: 0, per: 1, boost: 1, desc: 'Timber gathering +10%. One per city.' },
+  smelter: { name: 'Smelter', size: 3, cost: 't120 w40', hp: 550, time: 20, age: 1, per: 1, boost: 2, desc: 'Metal gathering +10%. One per city.' },
+  palace: { name: 'Palace', size: 4, cost: 't220 m120 w150', hp: 1800, time: 40, age: 1, limit: 1, atk: 1, dmg: 15, range: 8, rof: 10, sight: 13, border: 15, desc: 'Seat of government. Earns taxes, defends itself, extends borders and lets you choose a form of government.' },
   oilwell: { name: 'Oil Derrick', size: 2, cost: 't150 m120', hp: 450, time: 18, age: 5, slots: 3, res: 5, desc: 'Pumps oil. Must be placed on an oil seep.' },
   airbase: { name: 'Airbase', size: 5, cost: 't250 m300', hp: 900, time: 36, age: 6, desc: 'Launches fighters and bombers.' },
   silo: { name: 'Missile Silo', size: 3, cost: 'm500 w500 o300', hp: 900, time: 45, age: 7, limit: 2, desc: 'Builds nuclear missiles. Every launch moves the Armageddon Clock.' },
@@ -118,6 +131,12 @@ export const NATIONS = {
   british: { name: 'British', leader: 'Elizabeth I', blurb: 'Empire of trade', desc: 'Commerce limits +20%. Ranged infantry and ships deal +12% damage.', cap: 1.2, dmg: { arch: 1.12, ship: 1.12 } },
   japanese: { name: 'Japanese', leader: 'Tokugawa', blurb: 'The way of the warrior', desc: 'Infantry damage +15%. Barracks train 20% faster.', dmg: { inf: 1.15 }, time: { barracks: .8 } },
   chinese: { name: 'Chinese', leader: 'Qin Shi Huang', blurb: 'The middle kingdom', desc: 'Citizens train twice as fast. Buildings +20% hitpoints.', time: { citizen: .5 }, bhp: 1.2 },
+  persians: { name: 'Persians', leader: 'Cyrus', blurb: 'The royal road', desc: 'Cavalry +15% hitpoints. Caravans and markets earn 25% more wealth.', hp: { cav: 1.15, lcav: 1.15 }, trade: 1.25 },
+  greeks: { name: 'Greeks', leader: 'Pericles', blurb: 'Cradle of philosophy', desc: 'Knowledge +25%. Library research 10% cheaper. Borders +1.', gather: [0, 0, 0, 0, .25, 0], research: .9, border: 1 },
+  french: { name: 'French', leader: 'Napoleon', blurb: 'The grand army', desc: 'Artillery and supply wagons 20% cheaper. Generals train twice as fast.', cost: { siege: .8, supply: .8 }, time: { general: .5 } },
+  russians: { name: 'Russians', leader: 'Peter the Great', blurb: 'The endless winter', desc: 'Attrition against you is halved. Heavy infantry 10% cheaper. Buildings +15% hitpoints.', tough: .5, cost: { inf: .9 }, bhp: 1.15 },
+  germans: { name: 'Germans', leader: 'Frederick', blurb: 'Iron and order', desc: 'Metal income +20%. Barracks and stables train 15% faster.', gather: [0, 0, .2, 0, 0, 0], time: { barracks: .85, stable: .85 } },
+  aztecs: { name: 'Aztecs', leader: 'Montezuma', blurb: 'The flower wars', desc: 'Infantry +10% damage. Every kill brings 10 wealth. Citizens train 30% faster.', dmg: { inf: 1.1 }, bounty: 10, time: { citizen: .7 } },
   americans: { name: 'Americans', leader: 'Lincoln', blurb: 'Innovation', desc: 'Research 15% cheaper. Aircraft 20% cheaper. Knowledge +15%.', research: .85, cost: { fighter: .8, bomber: .8 }, gather: [0, 0, 0, 0, .15, 0] },
 };
 
@@ -136,8 +155,30 @@ export const MAPS = {
   highlands: { name: 'Highlands', desc: 'Mountain walls and narrow passes. Easy to defend, rich in metal.' },
   islands: { name: 'Archipelago', desc: 'Every nation has its own island. Build docks to reach your rivals.' },
   desert: { name: 'Red Desert', desc: 'Dry land, few forests, many rare resources.' },
+  rivers: { name: 'Twin Rivers', desc: 'Two great rivers cut the land. Hold the fords and the fertile banks.' },
+  continents: { name: 'Two Continents', desc: 'Two landmasses joined by narrow land bridges. Fleets decide the long game.' },
+  lakes: { name: 'Lake Country', desc: 'Many lakes full of fish. Docks feed whole cities.' },
+  tundra: { name: 'Frozen North', desc: 'Snow and pine forests. Timber is plentiful, open ground is not.' },
+  jungle: { name: 'Jungle', desc: 'Thick rainforest with narrow clearings. Armies move along the rivers and paths.' },
 };
-export const SIZES = { small: 112, medium: 144, large: 176 };
+export const SIZES = { small: 112, medium: 144, large: 176, huge: 208 };
+export const MODES = {
+  standard: { name: 'Standard', desc: 'Win by conquest, by holding most of the land, or by holding three wonders.' },
+  conquest: { name: 'Conquest', desc: 'Only taking every rival city wins.' },
+  capital: { name: 'Capitals', desc: 'A nation that loses its capital is out of the game.' },
+  koth: { name: 'King of the Hill', desc: 'Hold the hill in the middle of the map alone for five minutes.' },
+};
+// Forms of government, one per tier. fx: ucost, bcost, research multiply costs; gather adds; hp, dmg, cap multiply; pop, border add; tough multiplies attrition.
+export const GOVS = {
+  despotism: { tier: 0, name: 'Despotism', desc: 'Military units 10% cheaper and +10% hitpoints.', fx: { ucost: .9, hp: 1.1 } },
+  republic: { tier: 0, name: 'Republic', desc: 'Wealth and knowledge +15%.', fx: { gather: [0, 0, 0, .15, .15, 0] } },
+  monarchy: { tier: 1, name: 'Monarchy', desc: 'Buildings 15% cheaper, borders +3.', fx: { bcost: .85, border: 3 } },
+  democracy: { tier: 1, name: 'Democracy', desc: 'Research 15% cheaper, income limits +15%.', fx: { research: .85, cap: 1.15 } },
+  socialism: { tier: 2, name: 'Socialism', desc: 'Population limit +30. Food and timber +10%.', fx: { pop: 30, gather: [.1, .1, 0, 0, 0, 0] } },
+  capitalism: { tier: 2, name: 'Capitalism', desc: 'Wealth +30% and better market prices.', fx: { gather: [0, 0, 0, .3, 0, 0], market: 1 } },
+  totalitarianism: { tier: 2, name: 'Totalitarianism', desc: 'Units deal +10% damage. Attrition against you is halved.', fx: { dmg: 1.1, tough: .5 } },
+};
+export const GOV_AGE = [1, 3, 5], GOV_COST = ['f200 w200', 'w500 k300', 'w900 k700 o100'].map(cost);
 export const AI_NAMES = ['', 'Easy', 'Normal', 'Hard', 'Ruthless'];
 
 export const CAMPAIGN = [
@@ -155,5 +196,8 @@ export const CITY_NAMES = {
   romans: ['Roma', 'Ravenna', 'Capua', 'Ostia', 'Aquileia', 'Neapolis', 'Mediolanum', 'Tarentum'], ottomans: ['Istanbul', 'Bursa', 'Edirne', 'Konya', 'Izmir', 'Trabzon', 'Amasya', 'Manisa'],
   egyptians: ['Memphis', 'Thebes', 'Alexandria', 'Giza', 'Luxor', 'Aswan', 'Abydos', 'Tanis'], mongols: ['Karakorum', 'Sarai', 'Khanbaliq', 'Shangdu', 'Almaliq', 'Tabriz', 'Urga', 'Avarga'],
   british: ['London', 'York', 'Bath', 'Bristol', 'Oxford', 'Dover', 'Leeds', 'Exeter'], japanese: ['Kyoto', 'Edo', 'Osaka', 'Nara', 'Sendai', 'Kamakura', 'Nagoya', 'Hiroshima'],
+  persians: ['Persepolis', 'Pasargadae', 'Susa', 'Ecbatana', 'Babylon', 'Sardis', 'Bactra', 'Isfahan'], greeks: ['Athens', 'Sparta', 'Corinth', 'Thebes', 'Argos', 'Delphi', 'Rhodes', 'Syracuse'],
+  french: ['Paris', 'Lyon', 'Marseille', 'Bordeaux', 'Orléans', 'Rouen', 'Toulouse', 'Nantes'], russians: ['Moscow', 'Novgorod', 'Kiev', 'Vladimir', 'Kazan', 'Tver', 'Smolensk', 'Pskov'],
+  germans: ['Berlin', 'Aachen', 'Cologne', 'Hamburg', 'Munich', 'Dresden', 'Nuremberg', 'Lübeck'], aztecs: ['Tenochtitlan', 'Texcoco', 'Tlacopan', 'Tula', 'Cholula', 'Xochimilco', 'Coyoacan', 'Tlatelolco'],
   chinese: ['Xianyang', 'Luoyang', 'Chengdu', 'Hangzhou', 'Nanjing', 'Kaifeng', 'Suzhou', 'Yangzhou'], americans: ['Washington', 'Boston', 'New York', 'Philadelphia', 'Chicago', 'Denver', 'Austin', 'Seattle'],
 };

@@ -1,5 +1,5 @@
 // Computer players. They use the same commands as humans and only the simulation's own random source.
-import { UNITS, BUILDINGS, TECHS } from './data.js';
+import { UNITS, BUILDINGS, TECHS, GOVS, GOV_AGE, GOV_COST } from './data.js';
 
 const D = [null, { work: .6, army: .45, wave: 14, gap: 3400 }, { work: .85, army: .75, wave: 22, gap: 2300 }, { work: 1, army: 1, wave: 28, gap: 1500 }, { work: 1.1, army: 1, wave: 30, gap: 1000 }];
 
@@ -10,10 +10,10 @@ function spot(S, P, type, cx, cy, r0, r1) {
   return best;
 }
 export function aiThink(S, P) {
-  const L = D[P.ai], M = P.mem, me = P.i; const cities = [], workers = [], army = [], by = {}, sites = []; let slots = [0, 0, 0, 0, 0, 0], used = [0, 0, 0, 0, 0, 0], sup = 0, cars = 0;
+  const L = D[P.ai], M = P.mem, me = P.i; const cities = [], workers = [], army = [], by = {}, sites = []; let slots = [0, 0, 0, 0, 0, 0], used = [0, 0, 0, 0, 0, 0], sup = 0, cars = 0, boats = 0; const spies = [];
   for (const e of S.ents) if (e.p === me && !e.dead) {
     if (e.b) { (by[e.type] ??= []).push(e); if (e.prog < 1) sites.push(e); else if (e.type === 'city') cities.push(e); const r = BUILDINGS[e.type].res; if (r !== undefined) { slots[r] += S.slots(e); used[r] += e.wk.length; } }
-    else if (e.type === 'citizen') workers.push(e); else if (e.type === 'caravan') cars++; else if (e.type !== 'scout') { army.push(e); if (e.type === 'supply') sup++; } else scout(S, P, e);
+    else if (e.type === 'citizen') workers.push(e); else if (e.type === 'caravan') cars++; else if (e.type === 'fishboat') boats++; else if (e.type === 'spy') spies.push(e); else if (e.type !== 'scout') { army.push(e); if (e.type === 'supply') sup++; } else scout(S, P, e);
   }
   if (!cities.length) return; const home = cities.find(c => c.capital) || cities[0], pops = army.reduce((a, u) => a + UNITS[u.type].pop, 0);
   const go = c => S.cmd(me, c), ready = t => (by[t] || []).filter(b => b.prog >= 1), idle = t => ready(t).filter(b => b.q.length < 2);
@@ -47,6 +47,7 @@ export function aiThink(S, P) {
     if (P.age < 7 && !S.tblock(P, 'age')) { save = S.tcost(P, 'age'); if (S.can(P, save)) { go(['r', lib.id, 'age']); save = null; } }
     else { const o = ['com', 'mil', 'civ', 'sci'].filter(t => !S.tblock(P, t)).sort((a, b) => P.tech[a] - P.tech[b] + pri(a) - pri(b)); for (const t of o) if (S.can(P, S.tcost(P, t))) { go(['r', lib.id, t]); break; } else { save = S.tcost(P, t); break; } }
   }
+  for (let t = 0; t < 3; t++) if (!P.gov[t] && P.age >= GOV_AGE[t] && ready('palace').length && P.ai > 1) { const o = Object.keys(GOVS).filter(g => GOVS[g].tier === t), g = o[(me * 7 + P.nation.length) % o.length]; if (rich(GOV_COST[t], 1.2)) go(['gv', g]); break; }
   function pri(t) { return t === 'mil' && P.cap - P.pop < 8 ? -2 : t === 'civ' && cities.length >= S.limit(P, 'city') ? -1.5 : 0; }
   const g = ready('guild')[0]; if (g && !g.q.length && P.ai > 1) for (const t of ['farm', 'wood', 'ore', 'atk', 'def']) if (!S.tblock(P, t) && rich(S.tcost(P, t), 1.3)) { go(['r', g.id, t]); break; }
   if (save && P.ai > 1 && ready('market').length && P.res[3] > save[3] + 260) for (const r of [0, 1, 2, 4]) if (save[r] > P.res[r] && (r < 4 || P.age)) { go(['e', r, 1]); break; }
@@ -60,9 +61,13 @@ export function aiThink(S, P) {
   else if (P.age >= 1 && n('university') < Math.min(4, 1 + cities.length, P.age)) build('university', null, 4, 14);
   else if (P.age >= 1 && n('temple') < Math.min(3, cities.length)) build('temple', null, 4, 13);
   else if (P.age >= 1 && !n('guild')) build('guild', home, 4, 14);
+  else if (n('granary') < cities.length && n('farm') >= 3 && workers.length > 13 && P.ai > 1) build('granary', null, 3, 12);
+  else if (n('lumberyard') < cities.length && n('camp') && workers.length > 15 && P.ai > 1) build('lumberyard', null, 3, 12);
+  else if (P.age >= 1 && n('smelter') < cities.length && n('mine') && workers.length > 18 && P.ai > 1) build('smelter', null, 3, 12);
+  else if (P.age >= 1 && !n('palace') && rich(S.bcost(P, 'palace'))) build('palace', home, 5, 15);
   else if (!n('stable') && (P.age >= 1 || workers.length > 16)) build('stable', home, 4, 15);
   else if (P.age >= 1 && !n('siegeworks') && T > 3000) build('siegeworks', home, 4, 15);
-  else if ((S.cfg.map === 'islands' || S.cfg.map === 'sea') && n('dock') < (S.cfg.map === 'islands' ? 2 : 1) && T > 1200) build('dock', null, 5, 20);
+  else if ((S.cfg.map === 'islands' || S.cfg.map === 'sea' || S.cfg.map === 'continents' || S.fish.length > 8) && n('dock') < (S.cfg.map === 'islands' ? 2 : 1) && T > 1200) build('dock', null, 5, 20);
   else if (P.age >= 1 && n('tower') < cities.length && P.ai > 1 && rich(S.bcost(P, 'tower'))) build('tower', cities[cities.length - 1], 6, 14);
   else if (P.age >= 2 && n('barracks') < 2 && P.ai > 1) build('barracks', null, 4, 15);
   else if (P.age >= 2 && n('fort') < Math.floor(cities.length / 2) && rich(S.bcost(P, 'fort'))) build('fort', cities[cities.length - 1], 6, 15);
@@ -73,35 +78,43 @@ export function aiThink(S, P) {
     let best = null, bs = -1e9; for (let k = 0; k < 60; k++) { const x = 6 + S.R.int(S.N - 12), y = 6 + S.R.int(S.N - 12); if (S.canPlace(me, 'city', x, y)) continue; const c = nearest(cities, x, y), d = Math.sqrt(c[1]); if (d > 46) continue; if (S.cfg.map === 'islands' && !S.clear(c[0].x, c[0].y + 3.2, x, y, 1, 4) && d > 26) continue; let s = -d; for (const q of S.players) if (q.i !== me && !q.dead) { const ex = q.cx - x, ey = q.cy - y; if (ex * ex + ey * ey < 700) s -= 30; } for (const r of S.rares) if ((r.x - x) * (r.x - x) + (r.y - y) * (r.y - y) < 200) s += 5; for (const o of S.oil) if ((o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 160) s += 3; if (s > bs) { bs = s; best = [x, y]; } }
     if (!best) return false; const crew = workers.slice().sort((a, b) => cost(a, best) - cost(b, best) || a.id - b.id).slice(0, 4); go(['b', 'city', best[0], best[1], crew.map(u => u.id)]); return true;
   }
+  if (S.fish.length) for (const d of idle('dock')) if (boats < 3 * ready('dock').length && S.can(P, S.ucost(P, 'fishboat'))) { go(['p', d.id, 'fishboat', 1]); boats++; }
   if (cities.length > 1 && cars < cities.length * 2) for (const m of idle('market').slice(0, 1)) if (!m.q.length && rich(S.ucost(P, 'caravan'))) go(['p', m.id, 'caravan', 1]);
 
   // army
   const cap = P.cap * (1 - .42 * Math.min(1, L.work)) * L.army * (P.age ? 1 : .6), need = u => { const c = S.ucost(P, u); return save && pops > 6 + P.age * 4 && !(M.threat && pops < cap * .55) ? rich(c) : S.can(P, c); };
   if (pops < cap) {
-    const mix = { inf: 0, arch: 0, cav: 0, siege: 0, ship: 0, fighter: 0, bomber: 0, gunship: 0 }; for (const u of army) if (u.type in mix) mix[u.type]++;
+    const mix = { inf: 0, arch: 0, cav: 0, lcav: 0, aa: 0, siege: 0, ship: 0, fighter: 0, bomber: 0, gunship: 0 }; for (const u of army) if (u.type in mix) mix[u.type]++;
     // answer what the nearest rival fields
     const foe = foeCity(S, P, home), seen = { inf: 0, arch: 0, cav: 0, armor: 0 }; if (foe && P.ai > 1) for (const e of S.ents) if (e.p === foe.p && !e.b && S.cls(e) in seen) seen[S.cls(e)]++; const all = seen.inf + seen.arch + seen.cav + seen.armor + 6, wi = 1.2 + (seen.cav + seen.armor * 1.5 - seen.inf * .5) / all * 1.6, wc = .5 + (seen.arch - seen.inf * .4) / all * .8;
     for (const b of idle('barracks')) { const u = mix.inf <= mix.arch * wi ? 'inf' : 'arch'; if (need(u)) { go(['p', b.id, u, P.age > 2 ? 2 : 1]); mix[u]++; } }
-    for (const b of idle('stable')) if (mix.cav < (mix.inf + mix.arch) * wc + 1 && need('cav')) go(['p', b.id, 'cav', 1]);
-    for (const b of idle('siegeworks')) { if (!sup && need('supply') && pops > 10) go(['p', b.id, 'supply', 1]); else if (mix.siege < 2 + pops / 14 && need('siege')) go(['p', b.id, 'siege', 1]); }
+    for (const b of idle('stable')) { const u = mix.lcav * 1.7 < mix.cav + 1 ? 'lcav' : 'cav'; if (mix.cav + mix.lcav < (mix.inf + mix.arch) * wc + 1.5 && need(u)) { go(['p', b.id, u, 1]); mix[u]++; } }
+    let air = 0; if (P.age >= 5) for (const e of S.ents) if (!e.b && UNITS[e.type].dom === 3 && S.war(me, e.p)) air++;
+    for (const b of idle('siegeworks')) { if (air && mix.aa < Math.min(6, 1 + air / 2) && need('aa')) { go(['p', b.id, 'aa', 1]); mix.aa++; continue; } if (!sup && need('supply') && pops > 10) go(['p', b.id, 'supply', 1]); else if (mix.siege < 2 + pops / 14 && need('siege')) go(['p', b.id, 'siege', 1]); }
     if (pops > 12 && ready('fort').length && !S.ublock(P, 'general') && need('general') && !army.some(u => u.type === 'general')) { const f = idle('fort')[0]; if (f && !f.q.length) go(['p', f.id, 'general', 1]); }
     for (const b of idle('dock')) if (mix.ship < (S.cfg.map === 'islands' ? 6 : 3) && need('ship')) go(['p', b.id, 'ship', 1]);
     for (const b of idle('airbase')) { const u = ['fighter', 'gunship', 'bomber'].sort((x, y) => mix[x] - mix[y])[0]; if (mix[u] < 5 && need(u)) go(['p', b.id, u, 1]); }
   }
+  if (P.ai > 2 && P.age >= 2 && !spies.length && !S.ublock(P, 'spy') && rich(S.ucost(P, 'spy'), 1.5) && !home.q.length) go(['p', home.id, 'spy', 1]);
+  for (const s of spies) if (!s.o && (S.tick + s.id) % 30 === 0) {
+    let best = null, bv = 0; for (const e of S.ents) if (!e.b && S.war(me, e.p) && e.type !== 'general' && UNITS[e.type].dmg) { const dx = e.x - s.x, dy = e.y - s.y, d = dx * dx + dy * dy, v = UNITS[e.type].pop * 100 - d; if (d < 900 && v > bv && S.bribe(e) < P.res[3] - 150) { bv = v; best = e; } }
+    if (best) go(['sp', [s.id], best.id]); else if (army.length) { const a = army[S.R.int(army.length)]; go(['m', [s.id], a.x + 1, a.y + 1]); }
+  }
+  diplomacy(S, P, cities);
   for (const s of ready('silo')) { if (P.ai > 2 && !s.ammo && !s.q.length && S.arma > 3) go(['k', s.id]); else if (s.ammo && S.arma > 2) { const c = foeCity(S, P, home); if (c) go(['n', s.id, c.x, c.y]); } }
   defend(S, P, L, army, cities, home, pops, go);
 }
 function nearest(l, x, y) { let b = null, bd = 1e9; for (const e of l) { const d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y); if (d < bd) { bd = d; b = e; } } return [b, bd]; }
-function foeCity(S, P, from) { return nearest(S.ents.filter(e => e.b && e.type === 'city' && !S.ally(P.i, e.p)), from.x, from.y)[0]; }
+function foeCity(S, P, from) { return nearest(S.ents.filter(e => e.b && e.type === 'city' && S.war(P.i, e.p)), from.x, from.y)[0]; }
 
 function defend(S, P, L, army, cities, home, pops, go) {
   const M = P.mem, me = P.i, land = army.filter(u => !UNITS[u.type].dom || UNITS[u.type].dom === 3), ships = army.filter(u => u.type === 'ship'); let threat = null, bd = 1e9;
-  for (const e of S.ents) if (!e.b && !S.ally(me, e.p) && UNITS[e.type].dmg && e.type !== 'scout' && e.type !== 'citizen') { const o = S.own[Math.floor(e.y) * S.N + Math.floor(e.x)]; if (o === me) { const [, d] = nearest(cities, e.x, e.y); if (d < bd) { bd = d; threat = e; } } }
+  for (const e of S.ents) if (!e.b && S.war(me, e.p) && !S.hidden(e, me) && UNITS[e.type].dmg && e.type !== 'scout' && e.type !== 'citizen') { const o = S.own[Math.floor(e.y) * S.N + Math.floor(e.x)]; if (o === me) { const [, d] = nearest(cities, e.x, e.y); if (d < bd) { bd = d; threat = e; } } }
   M.threat = !!threat; const ids = l => l.map(u => u.id), free = l => l.filter(u => !u.tgt && !(u.o && u.o.k === 'a'));
-  if (ships.length > 2 && S.tick > (M.sail || 0)) { M.sail = S.tick + 700; const t = nearest(S.ents.filter(e => !S.ally(me, e.p) && (e.type === 'ship' || e.type === 'dock' || e.type === 'city')), ships[0].x, ships[0].y)[0]; if (t) go(['a', ids(ships), t.x, t.y]); }
+  if (ships.length > 2 && S.tick > (M.sail || 0)) { M.sail = S.tick + 700; const t = nearest(S.ents.filter(e => S.war(me, e.p) && (e.type === 'ship' || e.type === 'dock' || e.type === 'city')), ships[0].x, ships[0].y)[0]; if (t) go(['a', ids(ships), t.x, t.y]); }
   if (threat && (M.mode !== 'atk' || pops < 10)) { const f = free(land); if (f.length) go(['a', ids(f), threat.x, threat.y]); return; }
   if (M.mode === 'atk') {
-    const t = S.ent(M.goal), n = land.length; if (!t || S.ally(me, t.p)) { const c = foeCity(S, P, land[0] || home); if (c && pops > L.wave * .5) { M.goal = c.id; go(['a', ids(land), c.x, c.y + c.s / 2 + 1.5]); } else M.mode = ''; return; }
+    const t = S.ent(M.goal), n = land.length; if (!t || !S.war(me, t.p)) { const c = foeCity(S, P, land[0] || home); if (c && pops > L.wave * .5) { M.goal = c.id; go(['a', ids(land), c.x, c.y + c.s / 2 + 1.5]); } else M.mode = ''; return; }
     if (pops < M.str * .33 || !n) { M.mode = ''; M.next = S.tick + L.gap * .6; if (n) go(['m', ids(land), home.x + 5, home.y + 5]); return; }
     if (P.ai > 2) { const weak = land.filter(u => u.hp < u.mhp * .25 && S.tick - u.last < 40 && UNITS[u.type].cls !== 'siege' && !(u.o && u.o.k === 'm')); if (weak.length) go(['m', ids(weak), home.x + 4, home.y + 5]); }
     const lead = land.find(u => u.type === 'general'); if (lead && !(lead.abt > S.tick) && lead.o && P.ai > 1) go(['ab', [lead.id]]);
@@ -112,3 +125,23 @@ function defend(S, P, L, army, cities, home, pops, go) {
   else if (S.tick > (M.gath || 0)) { M.gath = S.tick + 250; const f = cities[cities.length - 1], e = foeCity(S, P, f) || f, dx = e.x - f.x, dy = e.y - f.y, l = Math.sqrt(dx * dx + dy * dy) || 1; const x = f.x + dx / l * 7, y = f.y + dy / l * 7, far = free(land).filter(u => !u.o && (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) > 60); if (far.length) go(['m', ids(far), x, y]); }
 }
 function scout(S, P, u) { if (u.o) return; const r = nearest(S.ruins, u.x, u.y)[0]; if (r && S.R.next() < .8) S.cmd(P.i, ['m', [u.id], r.x, r.y]); else S.cmd(P.i, ['m', [u.id], 5 + S.R.int(S.N - 10), 5 + S.R.int(S.N - 10)]); }
+
+// A computer's answer to a proposal. Uses only the simulation's random source.
+export function aiDiplo(S, Q, P, k) {
+  const a = S.score(Q), b = S.score(P), foes = S.players.filter(o => !o.dead && o !== Q && o !== P && S.war(Q.i, o.i));
+  if (k === 'peace') return a < b * .9 || (foes.length > 0 && S.R.next() < .6) || S.R.next() < (Q.ai === 1 ? .6 : .2);
+  const common = foes.some(o => S.war(P.i, o.i)); return common && a < b * 2.4 && b < a * 2.6 && S.R.next() < (Q.ai === 1 ? .9 : .7);
+}
+// Every few minutes a computer looks at its neighbours: sues for peace when losing, seeks allies against a strong rival, breaks a truce when far ahead.
+function diplomacy(S, P, cities) {
+  const M = P.mem, me = P.i; if (S.tick < (S.cfg.peace | 0) * 600 || S.tick < (M.dip ?? 2400 + me * 300)) return; M.dip = S.tick + 1500 + S.R.int(900);
+  const mine = S.score(P); for (const Q of S.players) {
+    if (Q === P || Q.dead || Q.team === P.team) continue; const r = S.rel(me, Q.i), th = S.score(Q);
+    if (r === 0 && (th > mine * 1.6 || (cities.length < (Q.count.city || 0) && P.st.lost > P.st.kills * 1.3))) { S.cmd(me, ['dp', Q.i, 'peace']); return; }
+    if (r === 1) {
+      const foe = S.players.find(o => !o.dead && o !== P && o !== Q && S.war(me, o.i) && S.war(Q.i, o.i) && S.score(o) > mine * .8); if (foe) { S.cmd(me, ['dp', Q.i, 'ally']); return; }
+      const cf = M.cf ??= {}; cf[Q.i] ??= S.tick;
+      if ((P.ai > 2 && mine > th * 2 && S.R.next() < .35) || (P.ai > 1 && S.tick - cf[Q.i] > 6000 && mine > th * .9 && S.R.next() < .3)) { delete cf[Q.i]; S.cmd(me, ['dp', Q.i, 'war']); return; }
+    } else if (M.cf) delete M.cf[Q.i];
+  }
+}

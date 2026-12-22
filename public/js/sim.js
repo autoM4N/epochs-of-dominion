@@ -1,12 +1,13 @@
 // Deterministic simulation. State changes only through cmd() and step().
 // Rules for this file: no Math.random, no trigonometry, no Date, stable iteration order.
-import { UNITS, PROF, FUEL, RANK_XP, bname, BUILDINGS, TECHS, NATIONS, RARES, AGE_COST, AGE_TIME, TIER, CAPS, VS, cost } from './data.js';
+import { UNITS, PROF, FUEL, RANK_XP, bname, BUILDINGS, TECHS, NATIONS, RARES, AGE_COST, AGE_TIME, TIER, CAPS, VS, GOVS, GOV_AGE, GOV_COST, cost } from './data.js';
 import { genMap, rng, LAND, WATER, ROCK, WOOD } from './mapgen.js';
-import { aiThink } from './ai.js';
+import { aiThink, aiDiplo } from './ai.js';
 
 const DX = [1, 0, -1, 0, 1, -1, -1, 1], DY = [0, 1, 0, -1, 1, 1, -1, -1];
 const BIG = 1e9, AI_RATE = [1, .7, 1, 1.15, 1.45];
 const UC = {}, BC = {}; for (const k in UNITS) UC[k] = cost(UNITS[k].cost); for (const k in BUILDINGS) BC[k] = cost(BUILDINGS[k].cost);
+const DETECT = { city: 1, tower: 1, fort: 1, palace: 1 };
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -16,13 +17,13 @@ export class Sim {
     this.N = m.N; const n2 = m.N * m.N; this.terr = m.terr;
     this.block = new Uint8Array(n2); this.occ = new Int32Array(n2); this.own = new Int8Array(n2).fill(-1); this.pm = new Uint8Array(n2);
     this.tick = 0; this.nid = 1; this.ents = []; this.ids = new Map(); this.hits = []; this.ev = []; this.arma = 10; this.over = null; this.timers = {};
-    this.R = rng(cfg.seed); this.ruins = m.ruins.map(r => ({ x: r.x + .5, y: r.y + .5 })); this.rares = m.rares; this.oil = m.oil;
+    this.R = rng(cfg.seed); this.ruins = m.ruins.map(r => ({ x: r.x + .5, y: r.y + .5 })); this.rares = m.rares; this.oil = m.oil; this.fish = m.fish || []; this.offers = []; this.hill = cfg.vict === 'koth' ? { x: m.N / 2, y: m.N / 2 } : null;
     this.fields = new Map(); this.ver = 1; this.fb = 6; this.dist = new Int32Array(n2); this.bk = Array.from({ length: 64 }, () => []);
     this.hc = Math.ceil(m.N / 4); this.hash = Array.from({ length: this.hc * this.hc }, () => []); this.dirtyT = true;
     this.landCells = 0; for (let i = 0; i < n2; i++) if (m.terr[i] !== WATER) this.landCells++;
     if (saved) { this.load(saved); return; }
     this.players = cfg.players.map((p, i) => ({
-      i, name: p.name, nation: p.nation, color: p.color, team: p.team ?? i, ai: p.ai || 0, dead: false,
+      i, name: p.name, nation: p.nation, color: p.color, team: p.team ?? i, ai: p.ai || 0, dead: false, gov: [null, null, null], dip: cfg.players.map(() => 0),
       res: [250, 250, 150, 100, 0, 0], tech: { mil: 0, civ: 0, com: 0, sci: 0, farm: 0, wood: 0, ore: 0, atk: 0, def: 0 }, age: cfg.age || 0,
       inc: [0, 0, 0, 0, 0, 0], raw: [0, 0, 0, 0, 0, 0], pop: 0, cap: 25, cells: 0, rares: [], wonders: [], price: [100, 100, 100, 0, 100, 100], dock: 0, count: {}, m: null,
       st: { kills: 0, lost: 0, razed: 0, cities: 0, trained: 0, hist: [] }, mem: {}, cx: 0, cy: 0,
@@ -43,14 +44,16 @@ export class Sim {
       if (b === 'inf') for (let k = 0; k < 3; k++) this.spawn('inf', i, c);
       if (b === 'siege') for (let k = 0; k < 2; k++) this.spawn('siege', i, c);
       if (b === 'res') for (let k = 0; k < 4; k++) this.players[i].res[k] += 100;
+      const ex = cfg.players[i].extra; if (Array.isArray(ex)) for (let k = 0; k < 6; k++) this.players[i].res[k] += Math.max(0, +ex[k] || 0);
+      for (let k = 0; k < Math.min(12, cfg.players[i].army | 0); k++) this.spawn(k % 3 === 2 ? 'arch' : 'inf', i, c);
     });
     this.rehash();
   }
 
   // ---------- save / load ----------
-  save() { return JSON.stringify({ cfg: this.cfg, tick: this.tick, nid: this.nid, ents: this.ents, hits: this.hits, arma: this.arma, over: this.over, timers: this.timers, rs: this.R.s, ruins: this.ruins, players: this.players }); }
+  save() { return JSON.stringify({ cfg: this.cfg, tick: this.tick, nid: this.nid, ents: this.ents, hits: this.hits, arma: this.arma, over: this.over, timers: this.timers, rs: this.R.s, ruins: this.ruins, players: this.players, offers: this.offers }); }
   load(s) {
-    s = clone(s); this.tick = s.tick; this.nid = s.nid; this.hits = s.hits; this.arma = s.arma; this.over = s.over; this.timers = s.timers; this.R.s = s.rs; this.ruins = s.ruins; this.players = s.players; this.ents = s.ents;
+    s = clone(s); this.tick = s.tick; this.nid = s.nid; this.hits = s.hits; this.arma = s.arma; this.over = s.over; this.timers = s.timers; this.R.s = s.rs; this.ruins = s.ruins; this.players = s.players; this.ents = s.ents; this.offers = s.offers || []; for (const p of this.players) { p.gov ??= [null, null, null]; p.dip ??= this.players.map(() => 0); }
     for (const e of this.ents) { this.ids.set(e.id, e); if (e.b) this.stamp(e, 1); }
     this.territory(); this.rehash();
   }
@@ -58,17 +61,27 @@ export class Sim {
 
   // ---------- helpers ----------
   ent(id) { return this.ids.get(id); }
-  ally(a, b) { return a === b || (a >= 0 && b >= 0 && this.players[a].team === this.players[b].team); }
+  // Relations: 2 allied (same team or a pact), 1 ceasefire (also everyone during peace time), 0 war
+  rel(a, b) { if (a === b) return 2; if (a < 0 || b < 0) return 0; const A = this.players[a], B = this.players[b]; if (!A || !B) return 0; if (A.team === B.team) return 2; const d = A.dip?.[b] | 0; return this.tick < (this.cfg.peace | 0) * 600 ? Math.max(1, d) : d; }
+  ally(a, b) { return this.rel(a, b) === 2; }
+  war(a, b) { return this.rel(a, b) === 0; }
+  gm(P, k) { let v = 1; for (const g of P.gov || []) { const f = g && GOVS[g]?.fx[k]; if (f) v *= f; } return v; } // government multiplier
+  ga(P, k) { let v = 0; for (const g of P.gov || []) v += (g && GOVS[g]?.fx[k]) || 0; return v; } // government bonus
+  // A stealthy unit is seen only near a rival's detector: scouts, spies, towers, forts, palaces and cities
+  seenBy(u, pi) { let s = false; this.near(u.x, u.y, 7, e => { if (s || e.dead || !this.ally(e.p, pi)) return; if (e.b ? !DETECT[e.type] || e.prog < 1 : e.type !== 'scout' && e.type !== 'spy') return; const dx = e.x - u.x, dy = e.y - u.y; if (dx * dx + dy * dy < (e.b ? 49 : 36)) s = true; }); return s; }
+  hidden(e, pi) { return !e.b && !!UNITS[e.type].stealth && !this.ally(e.p, pi) && !this.seenBy(e, pi); }
+  xprice(P, r, buy) { const m = this.ga(P, 'market'); return Math.round(P.price[r] * (buy ? 1.2 - m * .1 : .7 + m * .1)); }
+  bribe(t) { const c = this.ucost(this.players[t.p], t.type); return Math.round((c[0] + c[1] + c[2] + c[3] + c[4] + c[5]) * .9 + 40); }
   def(e) { return e.b ? BUILDINGS[e.type] : PROF[e.type][this.players[e.p].age]; }
   cls(e) { return e.b ? 'bld' : PROF[e.type][this.players[e.p].age].cls; }
   uname(type, age) { const n = UNITS[type].names; return n[Math.min(age, n.length - 1)] || n[n.length - 1]; }
   edist(u, e) { if (e.b) { const h = e.s / 2, dx = Math.max(0, Math.abs(u.x - e.x) - h), dy = Math.max(0, Math.abs(u.y - e.y) - h); return Math.sqrt(dx * dx + dy * dy); } const dx = u.x - e.x, dy = u.y - e.y; return Math.max(0, Math.sqrt(dx * dx + dy * dy) - this.def(e).r * .5); }
   sight(e) { const p = this.players[e.p]; return ((this.def(e).sight || (e.b ? 7 : 9)) + p.tech.sci * .35); }
-  ucost(p, type) { const n = NATIONS[p.nation], r = p.rares.length * .01, k = (n.cost?.[type] || 1) * (1 + .1 * Math.max(0, p.age - UNITS[type].age)) * (1 - r), c = UC[type].map(c => Math.round(c * k)), f = FUEL[type]; if (f && p.age >= f[0]) c[5] += f[1]; return c; }
+  ucost(p, type) { const n = NATIONS[p.nation], r = p.rares.length * .01, k = (n.cost?.[type] || 1) * (1 + .1 * Math.max(0, p.age - UNITS[type].age)) * (1 - r) * (UNITS[type].dmg && type !== 'citizen' ? this.gm(p, 'ucost') : 1), c = UC[type].map(c => Math.round(c * k)), f = FUEL[type]; if (f && p.age >= f[0]) c[5] += f[1]; return c; }
   ublock(p, type) { const d = UNITS[type]; if (!d.limit) return null; let n = 0; for (const e of this.ents) if (e.p === p.i && !e.dead) { if (e.type === type) n++; else if (e.b) for (const q of e.q) if (q.id === type) n++; } return n >= d.limit ? `You can have ${d.limit} at a time` : null; }
-  bcost(p, type) { const n = NATIONS[p.nation], d = BUILDINGS[type], have = p.count[type] || 0; let k = d.wonder ? (n.wonder || 1) : type === 'city' ? .55 + have * .45 : type === 'farm' ? 1 + have * .04 : 1 + have * .14; return BC[type].map(c => Math.round(c * k)); }
+  bcost(p, type) { const n = NATIONS[p.nation], d = BUILDINGS[type], have = p.count[type] || 0; let k = d.wonder ? (n.wonder || 1) : type === 'city' ? .55 + have * .45 : type === 'farm' ? 1 + have * .04 : 1 + have * .14; k *= this.gm(p, 'bcost'); return BC[type].map(c => Math.round(c * k)); }
   tcost(p, t) {
-    const n = NATIONS[p.nation], k = (n.research || 1) * (1 - .07 * p.tech.sci * (t === 'sci' ? 0 : 1));
+    const n = NATIONS[p.nation], k = (n.research || 1) * this.gm(p, 'research') * (1 - .07 * p.tech.sci * (t === 'sci' ? 0 : 1));
     if (t === 'age') return p.age < 7 ? AGE_COST[p.age + 1].map(c => Math.round(c * k)) : null;
     const d = TECHS[t], L = p.tech[t]; if (L >= d.max) return null;
     const g = [1, 1.6, 2.4, 3.5, 5, 7, 9.5][L] * d.base * (d.lib ? 1 : 1.6), c = [0, 0, 0, 0, 0, 0];
@@ -82,7 +95,7 @@ export class Sim {
     const need = d.lib ? L : L * 2 + 1; return p.age < need ? `Needs the ${['Ancient', 'Classical', 'Medieval', 'Gunpowder', 'Enlightenment', 'Industrial', 'Modern', 'Information'][need]} age` : null;
   }
   libCount(p) { return p.tech.mil + p.tech.civ + p.tech.com + p.tech.sci; }
-  limit(p, type) { const d = BUILDINGS[type]; if (type === 'city') return 1 + p.tech.civ; if (type === 'farm') return 4 * Math.max(1, p.count.city || 0); return d.wonder ? 1 : d.limit || 99; }
+  limit(p, type) { const d = BUILDINGS[type]; if (type === 'city') return 1 + p.tech.civ; if (type === 'farm') return 4 * Math.max(1, p.count.city || 0); if (d.per) return Math.max(1, p.count.city || 0); return d.wonder ? 1 : d.limit || 99; }
   bblock(p, type) {
     const d = BUILDINGS[type]; if (p.age < d.age) return 'Needs a later age'; if ((p.count[type] || 0) >= this.limit(p, type)) return type === 'city' ? 'Research Civic for another city' : type === 'farm' ? 'Build another city for more farms' : 'Limit reached';
     if (d.wonder && this.players.some(q => q.count[type])) return 'Already built somewhere'; return null;
@@ -139,7 +152,7 @@ export class Sim {
     const mhp = this.uhp(P, type), u = { id: this.nid++, type, p, x, y, px: x, py: y, hp: mhp, mhp, o: null, oq: [], cd: 0, tgt: 0, fx: 0, fy: 1, hx: x, hy: y, idle: 0, last: -999, sea: 0, stk: 0, act: 0 };
     this.ents.push(u); this.ids.set(u.id, u); P.pop += d.pop; P.st.trained++; return u;
   }
-  uhp(P, type, rk = 0) { const d = UNITS[type]; return Math.round(d.hp * TIER[P.age] * (NATIONS[P.nation].hp?.[type] || 1) * (1 + .1 * rk)); }
+  uhp(P, type, rk = 0) { const d = UNITS[type]; return Math.round(d.hp * TIER[P.age] * (NATIONS[P.nation].hp?.[type] || 1) * (type !== 'citizen' ? this.gm(P, 'hp') : 1) * (1 + .1 * rk)); }
   freeCell(x, y, bit, R = 12, comp) {
     const N = this.N, cx = Math.floor(x), cy = Math.floor(y); if (this.pmDirty) this.passMap();
     for (let r = 0; r <= R; r++) { let best = null, bd = BIG; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const X = cx + i, Y = cy + j; if (X < 1 || Y < 1 || X >= N - 1 || Y >= N - 1) continue; if (this.pm[Y * N + X] & bit) { const d = i * i + j * j; if (d < bd) { bd = d; best = [X, Y]; } } } if (best) return best; } return null;
@@ -233,13 +246,31 @@ export class Sim {
       case 'c': { const b = mine(c[1]); if (!b) break; const q = b.q[c[2] | 0]; if (q) { this.pay(P, q.c, -1); b.q.splice(c[2] | 0, 1); } break; }
       case 'y': { const b = mine(c[1]); if (b && pt(c[2], c[3])) b.ral = [c[2], c[3], c[4] | 0]; break; }
       case 'd': for (const i of (Array.isArray(c[1]) ? c[1].slice(0, 60) : [])) { const e = this.ent(i); if (!e || e.p !== pi || e.type === 'city') continue; if (e.b && e.prog < 1 && e.paid) this.pay(P, e.paid, -.75); this.ev.push({ k: e.b ? 'fall' : 'die', x: e.x, y: e.y, type: e.type, p: e.p, s: e.s, fx: e.fx, fy: e.fy }); this.remove(e); } break;
-      case 'e': { const r = c[1] | 0, buy = c[2] ? 1 : 0; if (r === 3 || r < 0 || r > 5 || !P.count.market || (r === 4 && P.age < 1) || (r === 5 && P.age < 5)) break; const pr = P.price[r]; if (buy) { const w = Math.round(pr * 1.2); if (P.res[3] >= w) { P.res[3] -= w; P.res[r] += 100; P.price[r] = Math.min(300, pr + 6); } } else if (P.res[r] >= 100) { P.res[r] -= 100; P.res[3] += Math.round(pr * .7); P.price[r] = Math.max(25, pr - 6); } break; }
+      case 'e': { const r = c[1] | 0, buy = c[2] ? 1 : 0; if (r === 3 || r < 0 || r > 5 || !P.count.market || (r === 4 && P.age < 1) || (r === 5 && P.age < 5)) break; const pr = P.price[r]; if (buy) { const w = this.xprice(P, r, 1); if (P.res[3] >= w) { P.res[3] -= w; P.res[r] += 100; P.price[r] = Math.min(300, pr + 6); } } else if (P.res[r] >= 100) { P.res[r] -= 100; P.res[3] += this.xprice(P, r, 0); P.price[r] = Math.max(25, pr - 6); } break; }
       case 'g': { const q = this.players[c[1] | 0], r = c[2] | 0; if (q && q !== P && !q.dead && r >= 0 && r < 6 && P.res[r] >= 100) { P.res[r] -= 100; q.res[r] += 100; this.say(q.i, 'info', `${P.name} sent you a gift`); } break; }
+      case 'gv': { const g = c[1], d = has(GOVS, g) && GOVS[g]; if (!d || P.gov[d.tier] || P.age < GOV_AGE[d.tier] || !this.ents.some(e => e.b && e.p === pi && e.type === 'palace' && e.prog >= 1)) break; const k = GOV_COST[d.tier]; if (!this.can(P, k)) { this.say(pi, 'bad', 'Not enough resources'); break; } this.pay(P, k); P.gov[d.tier] = g; this.retier(P); this.dirtyT = true; this.econ(P); this.ev.push({ k: 'msg', p: -1, s: 'info', m: `${P.name} adopted ${d.name}` }); break; }
+      case 'dp': { const Q = this.players[c[1] | 0]; if (Q && Q !== P && !Q.dead && Q.team !== P.team && typeof c[2] === 'string') this.diplo(P, Q, c[2]); break; }
+      case 'sp': { const t = this.ent(c[2]); if (!t || t.b || !this.war(pi, t.p) || t.type === 'general') break; for (const u of units(c[1])) if (u.type === 'spy') this.order(u, { k: 'br', t: t.id }, c[3]); break; }
       case 'x': this.defeat(P, 'resigned'); break;
       case 'drop': if (!P.dead && !P.ai) { P.ai = 2; P.left = 1; this.ev.push({ k: 'msg', p: -1, s: 'info', m: `${P.name} left. An AI governor takes over.` }); } break;
     }
   }
   say(p, s, m) { this.ev.push({ k: 'msg', p, s, m }); }
+  // Diplomacy: proposals to computers are answered at once, proposals to people wait for an answer
+  diplo(P, Q, k) {
+    const r = this.rel(P.i, Q.i), peace = this.tick < (this.cfg.peace | 0) * 600, drop = () => { this.offers = this.offers.filter(o => !((o.f === P.i && o.t === Q.i) || (o.f === Q.i && o.t === P.i))); };
+    if (k === 'war') { if (r === 0 || peace) return; drop(); this.setRel(P, Q, 0); this.ev.push({ k: 'msg', p: -1, s: 'bad', m: `${P.name} declared war on ${Q.name}` }); return; }
+    if (k === 'accept' || k === 'decline') {
+      const o = this.offers.find(o => o.f === Q.i && o.t === P.i); if (!o) return; drop();
+      if (k === 'decline') { this.say(Q.i, 'bad', `${P.name} declined your proposal`); return; }
+      this.setRel(P, Q, o.k === 'ally' ? 2 : 1); this.ev.push({ k: 'msg', p: -1, s: 'info', m: o.k === 'ally' ? `${P.name} and ${Q.name} formed an alliance` : `${P.name} and ${Q.name} agreed to a ceasefire` }); return;
+    }
+    if (k !== 'peace' && k !== 'ally') return; if (r >= (k === 'ally' ? 2 : 1) && !(peace && k === 'ally')) return;
+    if (Q.ai) { if (aiDiplo(this, Q, P, k)) { drop(); this.setRel(P, Q, k === 'ally' ? 2 : 1); this.ev.push({ k: 'msg', p: -1, s: 'info', m: k === 'ally' ? `${P.name} and ${Q.name} formed an alliance` : `${P.name} and ${Q.name} agreed to a ceasefire` }); } else this.say(P.i, 'bad', `${Q.name} refused your proposal`); return; }
+    if (this.offers.some(o => o.f === P.i && o.t === Q.i && o.k === k)) return; drop(); this.offers.push({ f: P.i, t: Q.i, k, at: this.tick });
+    this.ev.push({ k: 'offer', p: Q.i, f: P.i, o: k, m: k === 'ally' ? `${P.name} proposes an alliance` : `${P.name} proposes a ceasefire` }); this.say(P.i, 'info', `Proposal sent to ${Q.name}`);
+  }
+  setRel(P, Q, v) { P.dip[Q.i] = v; Q.dip[P.i] = v; if (v) for (const e of this.ents) if (!e.b && (e.p === P.i || e.p === Q.i)) { const t = e.tgt && this.ent(e.tgt); if (t && !this.war(e.p, t.p)) e.tgt = 0; } this.dirtyT = true; this.checkWin(); }
   order(u, o, q) { if (q && (u.o || u.oq.length)) { if (u.oq.length < 20) u.oq.push(o); return; } u.oq = []; this.start(u, o); }
   start(u, o) {
     this.unassign(u); u.o = o; u.tgt = 0; u.stk = 0; u.idle = 0;
@@ -268,19 +299,19 @@ export class Sim {
   }
 
   // ---------- combat ----------
-  canHit(u, t) { const d = this.def(u), td = this.def(t); if (u.b) return true; if (!d.dmg) return false; if (!t.b && td.dom === 3) return !!d.aa; if (!t.b && (td.dom === 1 || t.sea) && d.range < 2 && d.dom !== 3) return false; return true; }
+  canHit(u, t) { const d = this.def(u), td = this.def(t); if (u.b) return true; if (!d.dmg) return false; if (d.air) return !t.b && td.dom === 3; if (!t.b && td.dom === 3) return !!d.aa; if (!t.b && (td.dom === 1 || t.sea) && d.range < 2 && d.dom !== 3) return false; return true; }
   enemy(u, t) { return !this.ally(u.p, t.p) && !this.players[t.p].dead; }
   acquire(u, R, blds) {
     let best = null, bs = BIG; const c = this.cls(u), sg = c === 'siege' || c === 'bomber', mr = (!u.b && this.def(u).minr || 0) * .6;
     this.near(u.x, u.y, R + 3, t => {
-      if (!this.enemy(u, t) || (t.b && (!blds || t.hp <= 0)) || !this.canHit(u, t)) return; const d = this.edist(u, t); if (d > R || (!t.b && d < mr)) return;
+      if (!this.enemy(u, t) || (t.b && (!blds || t.hp <= 0)) || !this.canHit(u, t) || (!t.b && UNITS[t.type].stealth && !this.seenBy(t, u.p))) return; const d = this.edist(u, t); if (d > R || (!t.b && d < mr)) return;
       const tc = this.cls(t); let s = d - (VS[c][tc] || 1) * 1.5; if (t.b) s += sg ? -4 : BUILDINGS[t.type].atk ? 3 : 7; else if (tc === 'worker' || tc === 'support') s += 3; if (s < bs || (s === bs && t.id < best.id)) { bs = s; best = t; }
     }); return best;
   }
   power(u, t) {
     const P = this.players[u.p], d = this.def(u); const k = t && VS[this.cls(u)][this.cls(t)] || 1;
     let v = d.dmg * k * (u.b ? this.btier(P) * (1 + P.age * .2) : TIER[P.age] * (1 + .1 * P.tech.atk) * (NATIONS[P.nation].dmg?.[u.type] || 1));
-    if (!u.b) { if (u.rk) v *= 1 + .1 * u.rk; if (u.led > this.tick) v *= 1.15; } if (P.ai === 4) v *= 1.1; if (P.ai === 1) v *= .8; return v;
+    if (!u.b) { if (u.rk) v *= 1 + .1 * u.rk; if (u.led > this.tick) v *= 1.15; v *= this.gm(P, 'dmg'); } if (P.ai === 4) v *= 1.1; if (P.ai === 1) v *= .8; return v;
   }
   hurt(t, v, p, src) {
     if (t.dead || (t.b && t.hp <= 0)) return; const P = this.players[t.p]; if (!t.b) { v *= 1 - .09 * P.tech.def; if (t.led > this.tick) v *= .9; } if (t.b && t.prog < 1) v *= 1.5; t.hp -= v; t.last = this.tick;
@@ -288,7 +319,7 @@ export class Sim {
     if (!t.b && src && !t.tgt && (!t.o || t.o.k === 'a') && UNITS[t.type].dmg && t.type !== 'citizen' && t.type !== 'scout' && this.canHit(t, src)) t.tgt = src.id;
     if (t.hp <= 0) {
       if (t.b && t.type === 'city' && t.prog >= 1) { t.hp = 0; t.by = p; this.ev.push({ k: 'cityfall', x: t.x, y: t.y, p: t.p }); return; }
-      this.ev.push({ k: t.b ? 'fall' : 'die', x: t.x, y: t.y, type: t.type, p: t.p, s: t.s, fx: t.fx, fy: t.fy, sea: t.sea }); P.st.lost++; if (p >= 0) { const K = this.players[p]; if (t.b) K.st.razed++; else K.st.kills++; if (src && !src.b && !src.dead) this.gain(src, t.b ? 2 : UNITS[t.type].pop); if (t.b) for (let r = 0; r < 4; r++) K.res[r] += Math.round(BC[t.type][r] * .15); }
+      this.ev.push({ k: t.b ? 'fall' : 'die', x: t.x, y: t.y, type: t.type, p: t.p, s: t.s, fx: t.fx, fy: t.fy, sea: t.sea }); P.st.lost++; if (p >= 0) { const K = this.players[p]; if (t.b) K.st.razed++; else K.st.kills++; if (src && !src.b && !src.dead) this.gain(src, t.b ? 2 : UNITS[t.type].pop); if (t.b) for (let r = 0; r < 4; r++) K.res[r] += Math.round(BC[t.type][r] * .15); else if (NATIONS[K.nation].bounty) K.res[3] += NATIONS[K.nation].bounty; }
       this.remove(t);
     }
   }
@@ -313,7 +344,7 @@ export class Sim {
       if (this.arma <= 0 && !this.over) { this.over = { win: -1, why: 'The Armageddon Clock reached zero. Nobody won.' }; this.ev.push({ k: 'over' }); } return;
     }
     const src = this.ent(h.s), t = this.ent(h.id);
-    if (h.sp) { const l = []; this.near(h.x, h.y, h.sp + 3, e => { if (!this.ally(h.p, e.p) && (e.b || UNITS[e.type].dom !== 3)) { const d = this.edist({ x: h.x, y: h.y }, e); if (d < h.sp || (e === t && h.c === 'armor' && d < h.sp + 1.5)) l.push(e); } }); for (const e of l) { const k = (VS[h.c][this.cls(e)] || 1) / (t && !t.dead ? VS[h.c][this.cls(t)] || 1 : 1); this.hurt(e, h.v * k * (e === t ? 1 : .5), h.p, src); } this.ev.push({ k: 'boom', x: h.x, y: h.y, r: h.sp }); }
+    if (h.sp) { const l = []; this.near(h.x, h.y, h.sp + 3, e => { if (this.war(h.p, e.p) && (e.b || UNITS[e.type].dom !== 3)) { const d = this.edist({ x: h.x, y: h.y }, e); if (d < h.sp || (e === t && h.c === 'armor' && d < h.sp + 1.5)) l.push(e); } }); for (const e of l) { const k = (VS[h.c][this.cls(e)] || 1) / (t && !t.dead ? VS[h.c][this.cls(t)] || 1 : 1); this.hurt(e, h.v * k * (e === t ? 1 : .5), h.p, src); } this.ev.push({ k: 'boom', x: h.x, y: h.y, r: h.sp }); }
     else if (t) this.hurt(t, h.v, h.p, src);
   }
   fight(u, t) {
@@ -326,8 +357,8 @@ export class Sim {
   updU(u) {
     const d = this.def(u); if (u.cd > 0) u.cd--; u.mv = 0; const N = this.N, cell = Math.floor(u.y) * N + Math.floor(u.x), P = this.players[u.p]; u.sea = d.dom ? 0 : this.terr[cell] === WATER && !this.block[cell] ? 1 : 0;
     if ((this.tick + u.id) % 10 === 0) {
-      const o = this.own[cell], foe = o >= 0 && !this.ally(o, u.p);
-      if (foe && d.dom !== 3 && d.dom !== 1 && u.type !== 'supply' && u.type !== 'scout') { let safe = false; this.near(u.x, u.y, 8, s => { if (s.type === 'supply' && s.p === u.p) safe = true; }); const O = this.players[o]; if (safe) { if (this.tick - u.last > 50 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * .01); u.att = 0; } else { u.att = 1; const a = u.mhp * (.0025 + .0012 * O.tech.civ + (O.count.fort ? .0015 : 0)) * (O.wonders.includes('colosseum') ? 1.5 : 1) * (NATIONS[P.nation].tough || 1); u.hp -= a; if (u.hp <= 0) { this.ev.push({ k: 'die', x: u.x, y: u.y, type: u.type, p: u.p, fx: u.fx, fy: u.fy }); P.st.lost++; this.remove(u); return; } } }
+      const o = this.own[cell], foe = o >= 0 && this.war(o, u.p);
+      if (foe && d.dom !== 3 && d.dom !== 1 && u.type !== 'supply' && u.type !== 'scout') { let safe = false; this.near(u.x, u.y, 8, s => { if (s.type === 'supply' && s.p === u.p) safe = true; }); const O = this.players[o]; if (safe) { if (this.tick - u.last > 50 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * .01); u.att = 0; } else { u.att = 1; const a = u.mhp * (.0025 + .0012 * O.tech.civ + (O.count.fort ? .0015 : 0)) * (O.wonders.includes('colosseum') ? 1.5 : 1) * (NATIONS[P.nation].tough || 1) * this.gm(P, 'tough'); u.hp -= a; if (u.hp <= 0) { this.ev.push({ k: 'die', x: u.x, y: u.y, type: u.type, p: u.p, fx: u.fx, fy: u.fy }); P.st.lost++; this.remove(u); return; } } }
       else { u.att = 0; if (u.hp < u.mhp && this.tick - u.last > 80) u.hp = Math.min(u.mhp, u.hp + u.mhp * (o === u.p ? .012 : .004)); }
       if (this.ruins.length && u.type !== 'caravan') for (let i = 0; i < this.ruins.length; i++) { const r = this.ruins[i], dx = r.x - u.x, dy = r.y - u.y; if (dx * dx + dy * dy < 3) { const k = this.R.int(4), v = 60 + this.R.int(5) * 10 + P.age * 40; P.res[k] += v; this.ruins.splice(i, 1); this.ev.push({ k: 'ruin', p: u.p, x: r.x, y: r.y, m: `Ruins searched: +${v} ${['food', 'timber', 'metal', 'wealth'][k]}` }); break; } }
     }
@@ -338,6 +369,7 @@ export class Sim {
       if (u.type === 'citizen') { u.act = 0; if (++u.idle > 50 && (this.tick + u.id) % 20 === 0) { const s = this.nearSite(u) || this.findWork(u); if (s) this.start(u, { k: 'w', t: s.id }); } return; }
       if (u.ex && (this.tick + u.id) % 10 === 0) { const x = 4 + this.R.int(N - 8), y = 4 + this.R.int(N - 8); if (this.pass(x, y, this.bit(u))) u.o = { k: 'm', x: x + .5, y: y + .5 }; return; }
       if (u.type === 'caravan') { if ((this.tick + u.id) % 20 === 0) this.tradeRoute(u); return; }
+      if (u.type === 'fishboat') { u.act = 0; if ((this.tick + u.id) % 20 === 0) this.goFish(u); return; }
       if (!mil || u.sea) return;
       let t = u.tgt && this.ent(u.tgt); if (t && (!this.enemy(u, t) || t.hp <= 0)) t = null;
       if (t) { const hx = u.x - u.hx, hy = u.y - u.hy; if (hx * hx + hy * hy > 110) { u.tgt = 0; u.o = { k: 'm', x: u.hx, y: u.hy }; return; } this.fight(u, t); }
@@ -362,11 +394,26 @@ export class Sim {
         let x, y, fx, fy; if (b.sp) { const s = b.sp[i]; if (!s) { this.done(u); break; } [x, y] = s; fx = s[2]; fy = s[3]; } else if (b.type === 'farm') { const w = Math.floor((this.tick + u.id * 37) / 120) % 4; x = b.x + [-.8, .8, .8, -.8][(w + i) % 4]; y = b.y + (i - 1) * .9; } else { x = b.x + (i % 3 - 1) * 1.1; y = b.y + (i < 3 ? 1 : -1) * (b.s / 2 + .45); fy = i < 3 ? -1 : 1; fx = 0; }
         const dx = x - u.x, dy = y - u.y; if (dx * dx + dy * dy < .06 || (b.type === 'farm' && dx * dx + dy * dy < 9 && u.act)) { if (b.type === 'farm') { const L = Math.sqrt(dx * dx + dy * dy); if (L > .1) { u.x += dx / L * .05; u.y += dy / L * .05; u.fx = dx / L; u.fy = dy / L; } } u.act = 2 + BUILDINGS[b.type].res; if (fx !== undefined) { u.fx = fx; u.fy = fy; } } else { u.act = 0; if (this.go(u, x, y, 0, .2)) { u.x = x; u.y = y; } } break;
       }
+      case 'fs': { const f = this.fish[o.f]; if (!f) { this.done(u); break; } if (this.go(u, f.x, f.y, 0, 1.1)) { const dx = f.x - u.x, dy = f.y - u.y; if (dx * dx + dy * dy < 5) { u.act = 2; this.face(u, f.x, f.y); } else { u.bad = o.f + 1; this.done(u); } } else u.act = 0; break; }
+      case 'br': {
+        const t = this.ent(o.t); if (!t || t.dead || t.b || !this.war(u.p, t.p)) { this.done(u); break; } if (!this.go(u, t.x, t.y, 0, 1.6)) break;
+        const k = this.bribe(t); if (P.res[3] < k) { this.say(u.p, 'bad', 'Not enough wealth to bribe'); this.done(u); break; }
+        P.res[3] -= k; const O = this.players[t.p], nm = this.uname(t.type, O.age); this.convert(t, u.p); this.say(u.p, 'good', `${nm} bribed to your side`); this.say(O.i, 'bad', `A spy bribed your ${nm}`); this.ev.push({ k: 'bribe', x: t.x, y: t.y, p: u.p }); this.done(u); break;
+      }
       case 'tr': {
         const a = this.ent(o.g ? o.b : o.a), b0 = this.ent(o.g ? o.a : o.b); if (!a || a.p !== u.p || (!b0 && !o.b)) { u.o = null; break; }
-        if (this.go(u, a.x, a.y, a.s, .9)) { if (b0) { const dx = a.x - b0.x, dy = a.y - b0.y, L = Math.sqrt(dx * dx + dy * dy), v = Math.round(L * (.75 + P.tech.com * .06)); if (u.ld) { P.res[3] += v; this.ev.push({ k: 'trade', p: u.p, x: u.x, y: u.y, v }); } } u.ld = 1; o.g = o.g ? 0 : 1; if (!o.b) u.o = null; } break;
+        if (this.go(u, a.x, a.y, a.s, .9)) { if (b0) { const dx = a.x - b0.x, dy = a.y - b0.y, L = Math.sqrt(dx * dx + dy * dy), v = Math.round(L * (.75 + P.tech.com * .06) * (NATIONS[P.nation].trade || 1)); if (u.ld) { P.res[3] += v; this.ev.push({ k: 'trade', p: u.p, x: u.x, y: u.y, v }); } } u.ld = 1; o.g = o.g ? 0 : 1; if (!o.b) u.o = null; } break;
       }
     }
+  }
+  goFish(u) {
+    const n = new Int32Array(this.fish.length); for (const e of this.ents) if (e.type === 'fishboat' && !e.dead && e !== u && e.o && e.o.k === 'fs') n[e.o.f]++;
+    let best = -1, bd = 2200; this.fish.forEach((f, i) => { if (n[i] >= 2 || u.bad === i + 1) return; const o = this.own[Math.floor(f.y) * this.N + Math.floor(f.x)]; if (o >= 0 && this.war(o, u.p)) return; const dx = f.x - u.x, dy = f.y - u.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) u.o = { k: 'fs', f: best }; else u.bad = 0;
+  }
+  convert(t, np) {
+    const O = this.players[t.p], P = this.players[np], d = UNITS[t.type]; this.unassign(t); O.pop -= d.pop; O.st.lost++; P.pop += d.pop; t.p = np; t.o = null; t.oq = []; t.tgt = 0; t.hx = t.x; t.hy = t.y; t.hold = 0; t.ex = 0;
+    const f = t.hp / t.mhp; t.mhp = this.uhp(P, t.type, t.rk); t.hp = t.mhp * f;
   }
   face(u, x, y) { const dx = x - u.x, dy = y - u.y, L = Math.sqrt(dx * dx + dy * dy) || 1; u.fx = dx / L; u.fy = dy / L; }
   done(u) { this.unassign(u); u.o = null; u.tgt = 0; u.hx = u.x; u.hy = u.y; u.idle = 0; if (u.oq.length) this.start(u, u.oq.shift()); else if (u.type === 'citizen') { u.idle = 30; const s = this.nearSite(u); if (s) this.start(u, { k: 'w', t: s.id }); } }
@@ -384,7 +431,7 @@ export class Sim {
   // ---------- buildings ----------
   updB(b) {
     const d = BUILDINGS[b.type], P = this.players[b.p]; b.bn = b.nb || 0; b.nb = 0; if (b.prog < 1) return; if (b.cd > 0) b.cd--;
-    const rg = d.atk ? d.range + P.age * .3 : 0; if (d.atk && b.hp > 0 && b.cd <= 0) { let t = b.tgt && this.ent(b.tgt); if (t && (t.dead || !this.enemy(b, t) || this.edist(t, b) > rg)) t = null; if (!t && (this.tick + b.id) % 4 === 0) { let bd = BIG; this.near(b.x, b.y, rg + 4, e => { if (e.b || !this.enemy(b, e)) return; const q = this.edist(e, b) + (UNITS[e.type].dmg ? 0 : 4); if (q < rg && q < bd) { bd = q; t = e; } }); } b.tgt = t ? t.id : 0; if (t) this.fire(b, t); }
+    const rg = d.atk ? d.range + P.age * .3 : 0; if (d.atk && b.hp > 0 && b.cd <= 0) { let t = b.tgt && this.ent(b.tgt); if (t && (t.dead || !this.enemy(b, t) || this.edist(t, b) > rg)) t = null; if (!t && (this.tick + b.id) % 4 === 0) { let bd = BIG; this.near(b.x, b.y, rg + 4, e => { if (e.b || !this.enemy(b, e) || (UNITS[e.type].stealth && !this.seenBy(e, b.p))) return; const q = this.edist(e, b) + (UNITS[e.type].dmg ? 0 : 4); if (q < rg && q < bd) { bd = q; t = e; } }); } b.tgt = t ? t.id : 0; if (t) this.fire(b, t); }
     if (b.type === 'city') {
       if (b.hp <= 0 && this.tick % 5 === 0) { let g = null; this.near(b.x, b.y, 7, e => { if (!g && !e.b && this.enemy(b, e) && !UNITS[e.type].dom && UNITS[e.type].dmg && e.type !== 'citizen' && e.type !== 'scout' && !e.sea && this.edist(e, b) < 3.2) g = e; }); if (g) { this.capture(b, g.p); return; } if (this.tick - b.last > 200) b.hp = b.mhp * .1; }
       if (b.hp > 0 && this.tick - b.last > 150 && b.hp < b.mhp) b.hp = Math.min(b.mhp, b.hp + b.mhp * .0008);
@@ -404,21 +451,21 @@ export class Sim {
     flip(b); b.hp = b.mhp * (NATIONS[P.nation].capture ? 1 : .35); b.last = this.tick; P.st.cities++; const loot = [150, 150, 100, 150].map(v => v * (1 + O.age * .5)); loot.forEach((v, r) => { P.res[r] += v; });
     for (const e of this.ents) if (e.b && !e.dead && e !== b && e.p === op && e.type !== 'city' && !BUILDINGS[e.type].atk && !BUILDINGS[e.type].wonder && e.type !== 'library') { const dx = e.x - b.x, dy = e.y - b.y; if (dx * dx + dy * dy < 150) flip(e); }
     this.dirtyT = true; this.ev.push({ k: 'capture', p: np, o: op, x: b.x, y: b.y, m: `${P.name} captured a city from ${O.name}` });
-    const left = this.ents.filter(e => e.b && !e.dead && e.type === 'city' && e.p === op); if (!left.length) this.defeat(O, `conquered by ${P.name}`); else if (b.capital) { b.capital = 0; left[0].capital = 1; O.cx = left[0].x; O.cy = left[0].y; } b.capital = 0;
+    const left = this.ents.filter(e => e.b && !e.dead && e.type === 'city' && e.p === op); if (!left.length || (b.capital && this.cfg.vict === 'capital')) this.defeat(O, `conquered by ${P.name}`); else if (b.capital) { b.capital = 0; left[0].capital = 1; O.cx = left[0].x; O.cy = left[0].y; } b.capital = 0;
   }
   defeat(P, why) {
     if (P.dead) return; P.dead = true; this.ev.push({ k: 'defeat', p: P.i, m: `${P.name} was ${why === 'resigned' ? 'defeated by resignation' : why}` });
     for (const e of this.ents.slice()) if (e.p === P.i && !e.dead) { this.ev.push({ k: e.b ? 'fall' : 'die', x: e.x, y: e.y, type: e.type, p: e.p, s: e.s, fx: 0, fy: 1 }); this.remove(e); }
     this.checkWin();
   }
-  checkWin() { if (this.over) return; const t = new Set(this.players.filter(p => !p.dead).map(p => p.team)); if (t.size <= 1) this.win([...t][0] ?? -1, 'Conquest: every rival has fallen.'); }
-  win(team, why) { if (this.over) return; this.over = { win: team, why }; this.ev.push({ k: 'over' }); }
+  checkWin() { if (this.over) return; const A = this.players.filter(p => !p.dead); if (A.every(a => A.every(b => this.ally(a.i, b.i)))) this.win(A[0]?.team ?? -1, 'Conquest: every rival has fallen.', A.map(p => p.i)); }
+  win(team, why, ps) { if (this.over) return; this.over = { win: team, why, ps: ps || this.players.filter(p => p.team === team).map(p => p.i) }; this.ev.push({ k: 'over' }); }
 
   // ---------- territory and economy ----------
   territory() {
     const N = this.N, own = this.own, best = this._best ??= new Float32Array(N * N); best.fill(0); own.fill(-1); this.dirtyT = false; this.tver = (this.tver || 0) + 1;
     for (const b of this.ents) {
-      const d = BUILDINGS[b.type]; if (!b.b || !d.border || b.prog < 1 || b.dead) continue; const P = this.players[b.p]; const R = d.border + (b.type === 'tower' ? 0 : P.tech.civ * .9 + (NATIONS[P.nation].border || 0) + (P.wonders.includes('sophia') ? 3 : 0) + (P.wonders.includes('eiffel') ? 5 : 0));
+      const d = BUILDINGS[b.type]; if (!b.b || !d.border || b.prog < 1 || b.dead) continue; const P = this.players[b.p]; const R = d.border + (b.type === 'tower' ? 0 : P.tech.civ * .9 + (NATIONS[P.nation].border || 0) + (P.wonders.includes('sophia') ? 3 : 0) + (P.wonders.includes('eiffel') ? 5 : 0) + this.ga(P, 'border'));
       const x0 = Math.max(0, Math.floor(b.x - R)), x1 = Math.min(N - 1, Math.ceil(b.x + R)), y0 = Math.max(0, Math.floor(b.y - R)), y1 = Math.min(N - 1, Math.ceil(b.y + R));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const dx = x + .5 - b.x, dy = y + .5 - b.y, v = 1 - Math.sqrt(dx * dx + dy * dy) / R; if (v > best[y * N + x]) { best[y * N + x] = v; own[y * N + x] = b.p; } }
     }
@@ -427,12 +474,14 @@ export class Sim {
   }
   econ(P) {
     const n = NATIONS[P.nation], W = P.wonders, raw = [70, 70, 25, 40, 0, 0], sci = 1 + .04 * P.tech.sci, k = [1 + .2 * P.tech.farm + (W.includes('pyramids') ? .2 : 0), 1 + .2 * P.tech.wood, 1 + .2 * P.tech.ore, 1 + (W.includes('pyramids') ? .2 : 0) + (W.includes('taj') ? .4 : 0), 1 + (W.includes('sophia') ? .25 : 0), 1 + (W.includes('eiffel') ? .5 : 0)];
-    let docks = 0;
-    for (const b of this.ents) { if (!b.b || b.p !== P.i || b.prog < 1 || b.dead) continue; const d = BUILDINGS[b.type]; if (d.slots) { let c = 0; for (const w of b.wk) { const u = this.ent(w); if (u && u.act > 1) c++; } raw[d.res] += c * [36, 36, 33, 0, 26, 36][d.res] * (.86 + P.age * .1); } else if (b.type === 'city' && !b.capital) { raw[0] += 25; raw[1] += 25; raw[3] += 25; } else if (b.type === 'market') raw[3] += 45; else if (b.type === 'temple') raw[3] += 15 + P.cells * .012; else if (b.type === 'dock') { docks++; if (docks < 4) raw[0] += 40; } }
+    let docks = 0; const bo = [0, 0, 0];
+    for (const b of this.ents) { if (!b.b || b.p !== P.i || b.prog < 1 || b.dead) continue; const d = BUILDINGS[b.type]; if (d.slots) { let c = 0; for (const w of b.wk) { const u = this.ent(w); if (u && u.act > 1) c++; } raw[d.res] += c * [36, 36, 33, 0, 26, 36][d.res] * (.86 + P.age * .1); } else if (b.type === 'city' && !b.capital) { raw[0] += 25; raw[1] += 25; raw[3] += 25; } else if (b.type === 'market') raw[3] += 45 * (n.trade || 1); else if (b.type === 'palace') raw[3] += 35; else if (d.boost !== undefined) bo[d.boost]++; else if (b.type === 'temple') raw[3] += 15 + P.cells * .012; else if (b.type === 'dock') { docks++; if (docks < 4) raw[0] += 40; } }
+    for (let r = 0; r < 3; r++) k[r] += .1 * Math.min(bo[r], P.count.city || 0); for (const g of P.gov) if (g) GOVS[g].fx.gather?.forEach((v, r) => { k[r] += v; });
+    for (const u of this.ents) if (u.type === 'fishboat' && u.p === P.i && u.act > 1 && !u.dead) raw[0] += 24 * (.86 + P.age * .1);
     raw[3] += P.cells * .02; for (const i of P.rares) RARES[this.rares[i].t].add.forEach((v, r) => { raw[r] += v; });
-    const cap = CAPS[P.tech.com] * (n.cap || 1) * (W.includes('taj') ? 1.15 : 1); P.lim = Math.round(cap);
+    const cap = CAPS[P.tech.com] * (n.cap || 1) * (W.includes('taj') ? 1.15 : 1) * this.gm(P, 'cap'); P.lim = Math.round(cap);
     for (let r = 0; r < 6; r++) { raw[r] *= k[r] * sci * (1 + (n.gather?.[r] || 0)); P.raw[r] = Math.round(raw[r]); P.inc[r] = Math.round(Math.min(cap, raw[r]) * (P.left ? 1 : AI_RATE[P.ai])); }
-    P.dock = docks; P.cap = Math.min(225, 25 + P.tech.mil * 25 + (P.count.city || 0) * 5 + (W.includes('colosseum') ? 20 : 0));
+    P.dock = docks; const gp = this.ga(P, 'pop'); P.cap = Math.min(225 + gp, 25 + P.tech.mil * 25 + (P.count.city || 0) * 5 + (W.includes('colosseum') ? 20 : 0) + gp);
   }
   step() {
     this.tick++; this.fb = 6; if (this.pmDirty) this.passMap();
@@ -442,7 +491,7 @@ export class Sim {
     if (this.sweep) { this.ents = this.ents.filter(e => !e.dead); this.sweep = false; }
     if (this.dirtyT) { for (const P of this.players) P.wonders = this.ents.filter(b => b.b && b.p === P.i && b.prog >= 1 && BUILDINGS[b.type].wonder).map(b => b.type); this.territory(); }
     for (const P of this.players) { if (P.dead) continue; if ((this.tick + P.i) % 10 === 0) this.econ(P); for (let r = 0; r < 6; r++) P.res[r] += P.inc[r] / 600; if (P.ai && (this.tick + P.i * 5) % [99, 30, 18, 12, 8][P.ai] === 0) aiThink(this, P); }
-    if (this.tick % 100 === 0) { for (const [k, f] of this.fields) if (f.used < this.tick - 150) this.fields.delete(k); this.victory(); }
+    if (this.tick % 100 === 0) { this.offers = this.offers.filter(o => this.tick - o.at < 1200 && !this.players[o.f].dead && !this.players[o.t].dead); for (const [k, f] of this.fields) if (f.used < this.tick - 150) this.fields.delete(k); this.victory(); }
     if (this.tick % 150 === 0) for (const P of this.players) P.st.hist.push(this.score(P));
     if (this.pmDirty) this.passMap();
   }
@@ -450,6 +499,9 @@ export class Sim {
   victory() {
     if (this.over) return; const T = {}; for (const P of this.players) if (!P.dead) { const t = T[P.team] ??= { c: 0, w: 0, who: P.name }; t.c += P.cells; t.w += P.wonders.length; } const multi = Object.keys(T).length > 1; if (!multi) return;
     const run = (key, ok, need, warn, why) => { for (const t in T) { const k = key + t; if (ok(T[t])) { this.timers[k] ??= this.tick; const left = need - (this.tick - this.timers[k]); if (this.tick === this.timers[k]) this.ev.push({ k: 'msg', p: -1, s: 'big', m: warn(T[t]) }); if (left <= 0) this.win(+t, why); } else delete this.timers[k]; } };
+    const V = this.cfg.vict || 'standard';
+    if (this.hill) { const H = new Set(), h = this.hill; this.near(h.x, h.y, 9, e => { if (e.dead || this.players[e.p].dead || (!e.b && (!UNITS[e.type].dmg || UNITS[e.type].dom === 3))) return; const dx = e.x - h.x, dy = e.y - h.y; if (dx * dx + dy * dy < 64) H.add(this.players[e.p].team); }); for (const t in T) T[t].h = H.size === 1 && H.has(+t); run('hill', t => t.h, 3000, t => `${t.who} holds the hill. Drive them off within 5 minutes!`, 'Hill victory: the hill was held for five minutes.'); }
+    if (V !== 'standard') return;
     run('land', t => t.c / this.landCells > .62, 1500, t => `${t.who} controls most of the world. Break their borders within 150 seconds!`, 'Territorial victory: most of the world held for 150 seconds.');
     run('wond', t => t.w >= 3, 3000, t => `${t.who} holds three wonders. Capture or destroy one within 5 minutes!`, 'Wonder victory: three wonders held for five minutes.');
   }
