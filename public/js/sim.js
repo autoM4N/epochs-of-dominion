@@ -14,7 +14,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 export class Sim {
   constructor(cfg, saved) {
-    this.cfg = cfg; const m = this.map = genMap(cfg);
+    this.cfg = cfg; this.free = cfg.rich === 'max'; const m = this.map = genMap(cfg);
     this.N = m.N; const n2 = m.N * m.N; this.terr = m.terr;
     this.block = new Uint8Array(n2); this.occ = new Int32Array(n2); this.own = new Int8Array(n2).fill(-1); this.pm = new Uint8Array(n2);
     this.tick = 0; this.nid = 1; this.ents = []; this.ids = new Map(); this.hits = []; this.ev = []; this.arma = 10; this.over = null; this.timers = {};
@@ -37,6 +37,7 @@ export class Sim {
       const c = this.addB('city', i, s[0] + .5, s[1] + .5, 1); c.capital = 1;
       this.addB('library', i, s[0] + 6, s[1] - 2, 1);
     });
+    if (this.free) for (const p of this.players) p.res.fill(99999);
     this.territory(); for (const p of this.players) this.econ(p);
     m.starts.forEach((s, i) => {
       const c = this.ents.find(e => e.p === i && e.type === 'city'), b = cfg.players[i].bonus;
@@ -101,7 +102,7 @@ export class Sim {
   libCount(p) { return p.tech.mil + p.tech.civ + p.tech.com + p.tech.sci; }
   limit(p, type) { const d = BUILDINGS[type]; if (type === 'city') return 1 + p.tech.civ; if (type === 'farm') return 4 * Math.max(1, p.count.city || 0); if (d.per) return Math.max(1, p.count.city || 0); return d.wonder ? 1 : d.limit || 99; }
   bblock(p, type) {
-    const d = BUILDINGS[type]; if (p.age < d.age) return 'Needs a later age'; if ((p.count[type] || 0) >= this.limit(p, type)) return type === 'city' ? 'Research Civic for another city' : type === 'farm' ? 'Build another city for more farms' : 'Limit reached';
+    const d = BUILDINGS[type]; if (this.free && d.wonder) return 'No wonders with unlimited resources'; if (p.age < d.age) return 'Needs a later age'; if ((p.count[type] || 0) >= this.limit(p, type)) return type === 'city' ? 'Research Civic for another city' : type === 'farm' ? 'Build another city for more farms' : 'Limit reached';
     if (d.wonder && this.players.some(q => q.count[type])) return 'Already built somewhere'; return null;
   }
   can(p, c) { for (let i = 0; i < 6; i++) if (p.res[i] < c[i]) return false; return true; }
@@ -402,7 +403,7 @@ export class Sim {
       case 'w': {
         const b = this.ent(o.t); if (!b || b.p !== u.p) { this.done(u); break; } if (b.prog >= 1 && b.hp >= b.mhp) { if (this.slots(b)) this.start(u, { k: 'w', t: b.id }); else this.done(u); break; }
         const flat = BUILDINGS[b.type].flat; if (!this.go(u, b.x, b.y, b.s, flat ? .3 : .75)) { u.act = 0; break; } u.act = 1; this.face(u, b.x, b.y);
-        if (b.prog < 1) { const k = 1 / (BUILDINGS[b.type].time * 10) / (1 + b.bn * .35) * (P.ai > 3 ? 1.3 : 1); b.nb = (b.nb || 0) + 1; b.prog += k; b.hp = Math.min(b.mhp, b.hp + b.mhp * k * .96); if (b.prog >= 1) { b.prog = 1; b.hp = Math.max(b.hp, b.mhp * .98); this.dirtyT = true; this.ev.push({ k: 'built', p: b.p, x: b.x, y: b.y, type: b.type }); if (BUILDINGS[b.type].wonder) this.ev.push({ k: 'msg', p: -1, s: 'big', m: `${P.name} completed ${BUILDINGS[b.type].name}` }); if (!this.slots(b)) b.hp = b.mhp; else b.hp = b.mhp; } }
+        if (b.prog < 1) { const k = 1 / (BUILDINGS[b.type].time * 10) / (1 + b.bn * .35) * (P.ai > 3 ? 1.3 : 1) * (this.free ? 2 : 1); b.nb = (b.nb || 0) + 1; b.prog += k; b.hp = Math.min(b.mhp, b.hp + b.mhp * k * .96); if (b.prog >= 1) { b.prog = 1; b.hp = Math.max(b.hp, b.mhp * .98); this.dirtyT = true; this.ev.push({ k: 'built', p: b.p, x: b.x, y: b.y, type: b.type }); if (BUILDINGS[b.type].wonder) this.ev.push({ k: 'msg', p: -1, s: 'big', m: `${P.name} completed ${BUILDINGS[b.type].name}` }); if (!this.slots(b)) b.hp = b.mhp; else b.hp = b.mhp; } }
         else { const c = b.mhp * .0012; if (this.tick - b.last > 20) { b.hp = Math.min(b.mhp, b.hp + c); P.res[1] -= Math.min(P.res[1], c * .02); } } break;
       }
       case 'g': {
@@ -412,7 +413,7 @@ export class Sim {
       }
       case 'fs': { const f = this.fish[o.f]; if (!f) { this.done(u); break; } if (this.go(u, f.x, f.y, 0, 1.1)) { const dx = f.x - u.x, dy = f.y - u.y; if (dx * dx + dy * dy < 5) { u.act = 2; this.face(u, f.x, f.y); } else { u.bad = o.f + 1; this.done(u); } } else u.act = 0; break; }
       case 'br': {
-        const t = this.ent(o.t); if (!t || t.dead || t.b || !this.war(u.p, t.p)) { this.done(u); break; } if (!this.go(u, t.x, t.y, 0, 1.6)) break;
+        const t = this.ent(o.t); if (!t || t.dead || t.b || !this.war(u.p, t.p)) { this.done(u); break; } if (!this.go(u, t.x, t.y, 0, 1.6) || u.brt > this.tick) break; if (this.free) u.brt = this.tick + 300; // money is no limit here, time is
         const k = this.bribe(t); if (P.res[3] < k) { this.say(u.p, 'bad', 'Not enough wealth to bribe'); this.done(u); break; }
         P.res[3] -= k; const O = this.players[t.p], nm = this.uname(t.type, O.age, O.nation); this.convert(t, u.p); this.say(u.p, 'good', `${nm} bribed to your side`); this.say(O.i, 'bad', `A spy bribed your ${nm}`); this.ev.push({ k: 'bribe', x: t.x, y: t.y, p: u.p }); this.done(u); break;
       }
@@ -455,7 +456,7 @@ export class Sim {
     if (b.rep && !b.q.length && (this.tick + b.id) % 10 === 0 && P.pop + UNITS[b.rep].pop <= P.cap && this.can(P, this.ucost(P, b.rep))) this.cmd(b.p, ['p', b.id, b.rep, 1]);
     const q = b.q[0]; if (!q || (b.type === 'city' && b.hp <= 0)) return;
     if (q.k === 'u' && P.pop + UNITS[q.id].pop > P.cap) { q.w = 1; return; } q.w = 0;
-    q.t += q.k === 'u' && P.wonders.includes('space') ? 2 : 1; if (q.t < q.T) return; b.q.shift();
+    q.t += (q.k === 'u' && P.wonders.includes('space') ? 2 : 1) * (this.free ? 2 : 1); if (q.t < q.T) return; b.q.shift();
     if (q.k === 'u') { const u = this.spawn(q.id, b.p, b); if (!u) { this.pay(P, q.c, -1); return; } this.ev.push({ k: 'train', p: b.p, x: u.x, y: u.y, type: u.type }); if (b.ral) { const t = b.ral[2] && this.ent(b.ral[2]); if (t) this.target(u, t); else this.formation([u], b.ral[0], b.ral[1], 'm'); } }
     else if (q.k === 'n') { b.mis[q.id] = (b.mis[q.id] || 0) + 1; this.say(b.p, 'info', `${mname(q.id, P.nation)} ready`); }
     else if (q.id === 'age') { P.age++; this.retier(P); this.ev.push({ k: 'age', p: b.p, a: P.age }); }
@@ -497,7 +498,7 @@ export class Sim {
     raw[3] += P.cells * .02; for (const i of P.rares) RARES[this.rares[i].t].add.forEach((v, r) => { raw[r] += v; });
     const cap = CAPS[P.tech.com] * (n.cap || 1) * (W.includes('taj') ? 1.15 : 1) * this.gm(P, 'cap'); P.lim = Math.round(cap);
     for (let r = 0; r < 6; r++) { raw[r] *= k[r] * sci * (1 + (n.gather?.[r] || 0)); P.raw[r] = Math.round(raw[r]); P.inc[r] = Math.round(Math.min(cap, raw[r]) * (P.left ? 1 : AI_RATE[P.ai])); }
-    P.dock = docks; const gp = this.ga(P, 'pop'); P.cap = Math.min(225 + gp, 25 + P.tech.mil * 25 + (P.count.city || 0) * 5 + (W.includes('colosseum') ? 20 : 0) + gp);
+    P.dock = docks; const gp = this.ga(P, 'pop'); P.cap = Math.min(225 + gp, 25 + P.tech.mil * 25 + (P.count.city || 0) * 5 + (W.includes('colosseum') ? 20 : 0) + gp); if (this.free) P.cap = 225 + gp;
   }
   step() {
     this.tick++; this.fb = 6; if (this.pmDirty) this.passMap();
@@ -506,7 +507,7 @@ export class Sim {
     for (let i = 0; i < n; i++) { const e = E[i]; if (e.dead) continue; if (e.b) this.updB(e); else { e.px = e.x; e.py = e.y; this.updU(e); if (!e.dead) this.separate(e); } }
     if (this.sweep) { this.ents = this.ents.filter(e => !e.dead); this.sweep = false; }
     if (this.dirtyT) { for (const P of this.players) P.wonders = this.ents.filter(b => b.b && b.p === P.i && b.prog >= 1 && BUILDINGS[b.type].wonder).map(b => b.type); this.territory(); }
-    for (const P of this.players) { if (P.dead) continue; if ((this.tick + P.i) % 10 === 0) this.econ(P); for (let r = 0; r < 6; r++) P.res[r] += P.inc[r] / 600; if (P.ai && (this.tick + P.i * 5) % [99, 30, 18, 12, 8][P.ai] === 0) aiThink(this, P); }
+    for (const P of this.players) { if (P.dead) continue; if ((this.tick + P.i) % 10 === 0) this.econ(P); for (let r = 0; r < 6; r++) P.res[r] = this.free ? 99999 : P.res[r] + P.inc[r] / 600; if (P.ai && (this.tick + P.i * 5) % [99, 30, 18, 12, 8][P.ai] === 0) aiThink(this, P); }
     if (this.tick % 100 === 0) { this.offers = this.offers.filter(o => this.tick - o.at < 1200 && !this.players[o.f].dead && !this.players[o.t].dead); for (const [k, f] of this.fields) if (f.used < this.tick - 150) this.fields.delete(k); this.victory(); }
     if (this.tick % 150 === 0) for (const P of this.players) P.st.hist.push(this.score(P));
     if (this.pmDirty) this.passMap();

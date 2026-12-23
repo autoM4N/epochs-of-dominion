@@ -20,7 +20,7 @@ export async function connect() {
 const str = (v, n = 20) => String(v ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').slice(0, n), int = (v, a, b) => Math.max(a, Math.min(b, v | 0));
 export function cleanCfg(c) {
   if (!c || !Array.isArray(c.players) || c.players.length < 2 || c.players.length > 8) return null;
-  return { seed: c.seed >>> 0, map: c.map in MAPS ? c.map : 'plains', size: c.size in SIZES ? c.size : 'medium', age: int(c.age, 0, 7), rich: !!c.rich, vict: c.vict in MODES ? c.vict : 'standard', peace: int(c.peace, 0, 30), players: c.players.map(p => ({ name: str(p.name) || 'Player', nation: Object.keys(NATIONS).includes(p.nation) ? p.nation : 'romans', color: int(p.color, 0, 7), team: int(p.team, 0, 7), ai: int(p.ai, 0, 4), peer: str(p.peer, 60) })) };
+  return { seed: c.seed >>> 0, map: c.map in MAPS ? c.map : 'plains', size: c.size in SIZES ? c.size : 'medium', age: int(c.age, 0, 7), rich: c.rich === 'max' ? 'max' : !!c.rich, vict: c.vict in MODES ? c.vict : 'standard', peace: int(c.peace, 0, 30), players: c.players.map(p => ({ name: str(p.name) || 'Player', nation: Object.keys(NATIONS).includes(p.nation) ? p.nation : 'romans', color: int(p.color, 0, 7), team: int(p.team, 0, 7), ai: int(p.ai, 0, 4), peer: str(p.peer, 60) })) };
 }
 
 export class Lobby {

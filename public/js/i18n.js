@@ -310,6 +310,9 @@ const TR = {
   'Chronicle': 'Vakayiname', 'Start a new conquest': 'Yeni bir fethe başla', 'Abandon the conquest': 'Fethi bırak', 'Abandon the conquest?': 'Fetih bırakılsın mı?', 'The conquest begins.': 'Fetih başlıyor.', 'You conquered {0}.': '{0} fethedildi.',
   'The {0} have fallen. Their lands are yours.': '{0} düştü. Toprakları artık senin.', 'Your attack on {0} failed.': '{0} saldırısı başarısız oldu.', 'The {0} counterattacked and took {1}.': '{0} karşı saldırıyla {1} topraklarını aldı.', 'The {0} took {1} from you.': '{0}, {1} topraklarını senden aldı.', 'The {0} took {1}.': '{0}, {1} topraklarını aldı.', 'You rule the world.': 'Dünyaya hükmediyorsun.',
   'Map': 'Harita',
+  'Unlimited': 'Sınırsız', 'No wonders with unlimited resources': 'Sınırsız kaynakta harika kurulamaz',
+  'All-out war: nothing costs you anything, everything is built and trained twice as fast, and there is room for a full army from the start. No wonders.': 'Topyekûn savaş: kaynakların hiç bitmez, her şey iki kat hızlı inşa edilir ve yetişir, baştan itibaren tam bir orduya yer vardır. Harika kurulamaz.',
+  'Resources are unlimited. Build Barracks and more military buildings, then attack.': 'Kaynakların sınırsız. Kışla ve başka askeri binalar kur, sonra saldır.', 'Keep the Library busy: every age brings stronger weapons.': 'Kütüphaneyi boş bırakma: her çağ daha güçlü silahlar getirir.',
   // ---------- drones, electronic warfare, radar, missiles ----------
   'Strike Drone': 'SİHA',
   'Heavy Strike Drone': 'Ağır Taarruz SİHA\'sı',

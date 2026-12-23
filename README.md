@@ -32,6 +32,7 @@ Anyone with the address can play and see open matches. Use Cloudflare Access to 
 - Strike, recon and kamikaze drones, unmanned jets, electronic warfare vehicles and radar stations, with real equipment names for several nations
 - Five kinds of missile from short range to intercontinental, air defense that can shoot them down, and the Armageddon Clock for the nuclear one
 - Skirmish against 1 to 7 computer players at four difficulty levels, on five map types
+- Unlimited resources setting for all-out war: nothing runs out, everything is built twice as fast, no wonders
 - An eight-mission campaign, saved in the browser
 - Multiplayer for 2 to 8 players: versus, teams, or together against computers
 

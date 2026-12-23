@@ -25,21 +25,21 @@ export function aiThink(S, P) {
   const cost = (u, s) => (u.o && u.o.k === 'w' ? 900 : u.o ? 60 : 0) + (u.x - s[0]) * (u.x - s[0]) + (u.y - s[1]) * (u.y - s[1]);
 
   // citizens
-  const want = Math.round(Math.min(P.cap * .55, 14 + P.age * 9 + cities.length * 4) * L.work);
+  const free = S.free, want = free ? 18 : Math.round(Math.min(P.cap * .55, 14 + P.age * 9 + cities.length * 4) * L.work);
   if (workers.length < want) for (const c of cities) if (!c.q.length) { go(['p', c.id, 'citizen', 1]); if (workers.length < 14 && P.ai > 2) go(['p', c.id, 'citizen', 1]); }
   for (const s of sites) { let n = 0; for (const w of workers) if (w.o && w.o.t === s.id) n++; if (!n) { const w = workers.slice().sort((a, b) => cost(a, [s.x, s.y]) - cost(b, [s.x, s.y]) || a.id - b.id).slice(0, 2); go(['t', w.map(u => u.id), s.id]); } }
   if (sites.length > 2 + cities.length) return defend(S, P, L, army, cities, home, pops, go);
 
   // gather sites: keep a few free slots, favour what we earn least of
-  const weight = [1.15, 1, P.age > 1 ? 1.05 : .85, 0, P.age ? .8 : 0, P.age > 4 ? .7 : 0], free = slots.reduce((a, b) => a + b, 0) - used.reduce((a, b) => a + b, 0) + sites.filter(s => BUILDINGS[s.type].slots).length * 3;
-  if (free < 5) { const order = [0, 1, 2, 4, 5].filter(r => weight[r] > 0).sort((a, b) => (P.inc[a] + slots[a] * 6) / weight[a] - (P.inc[b] + slots[b] * 6) / weight[b]); for (const r of order) { const t = ['farm', 'camp', 'mine', 0, 'university', 'oilwell'][r]; if (r === 5) { if (well()) break; continue; } if (build(t, null, 3, 14)) break; } }
+  const weight = [1.15, 1, P.age > 1 ? 1.05 : .85, 0, P.age ? .8 : 0, P.age > 4 ? .7 : 0], open = slots.reduce((a, b) => a + b, 0) - used.reduce((a, b) => a + b, 0) + sites.filter(s => BUILDINGS[s.type].slots).length * 3;
+  if (open < 5 && !free) { const order = [0, 1, 2, 4, 5].filter(r => weight[r] > 0).sort((a, b) => (P.inc[a] + slots[a] * 6) / weight[a] - (P.inc[b] + slots[b] * 6) / weight[b]); for (const r of order) { const t = ['farm', 'camp', 'mine', 0, 'university', 'oilwell'][r]; if (r === 5) { if (well()) break; continue; } if (build(t, null, 3, 14)) break; } }
   function well() { if (S.bblock(P, 'oilwell') || !S.can(P, S.bcost(P, 'oilwell'))) return false; for (const o of S.oil) if (S.own[o.y * S.N + o.x] === me && !S.canPlace(me, 'oilwell', o.x + .5, o.y + .5)) { const w = workers.slice(0, 3).map(u => u.id); go(['b', 'oilwell', o.x + .5, o.y + .5, w]); return true; } return false; }
   for (let pass = 0; pass < P.ai; pass++) { // move citizens from plentiful to scarce resources
     let lo = -1, hi = -1; for (const r of [0, 1, 2, 4, 5]) { if (used[r] < slots[r] && (lo < 0 || P.res[r] < P.res[lo])) lo = r; if (used[r] > 2 && (hi < 0 || P.res[r] > P.res[hi])) hi = r; }
     if (lo >= 0 && hi >= 0 && P.res[hi] > P.res[lo] * 1.7 + 150 && lo !== hi) { const u = workers.find(w => w.wb && BUILDINGS[S.ent(w.wb).type].res === hi), b = S.ents.find(e => e.b && e.p === me && e.prog >= 1 && BUILDINGS[e.type].res === lo && e.wk.length < S.slots(e)); if (u && b) { go(['t', [u.id], b.id]); used[hi]--; used[lo]++; } }
   }
   // exchange
-  if (ready('market').length && P.ai > 1) for (const r of [0, 1, 2, 4, 5]) { if (r === 4 && P.age < 1 || r === 5 && P.age < 5) continue; if (P.res[r] > 1500 + P.age * 500) go(['e', r, 0]); else if (P.res[r] < 220 + P.age * 60 && (r < 3 || slots[r] || (r === 5 && P.res[5] < 150)) && P.res[3] > 380 + P.age * 150 + (P.age === 0 ? 0 : 200)) go(['e', r, 1]); }
+  if (ready('market').length && P.ai > 1 && !free) for (const r of [0, 1, 2, 4, 5]) { if (r === 4 && P.age < 1 || r === 5 && P.age < 5) continue; if (P.res[r] > 1500 + P.age * 500) go(['e', r, 0]); else if (P.res[r] < 220 + P.age * 60 && (r < 3 || slots[r] || (r === 5 && P.res[5] < 150)) && P.res[3] > 380 + P.age * 150 + (P.age === 0 ? 0 : 200)) go(['e', r, 1]); }
 
   // research: age first when possible
   const lib = ready('library')[0]; let save = null;
@@ -59,7 +59,7 @@ export function aiThink(S, P) {
   if (!n('barracks') && workers.length > 9) build('barracks', home, 4, 14);
   else if (n('city') < S.limit(P, 'city') && rich(S.bcost(P, 'city')) && T > (M.cityT || 0)) { if (!expand()) M.cityT = T + 300; }
   else if (!n('market') && workers.length > 11) build('market', home, 4, 14);
-  else if (P.age >= 1 && n('university') < Math.min(4, 1 + cities.length, P.age)) build('university', null, 4, 14);
+  else if (!free && P.age >= 1 && n('university') < Math.min(4, 1 + cities.length, P.age)) build('university', null, 4, 14);
   else if (P.age >= 1 && n('temple') < Math.min(3, cities.length)) build('temple', null, 4, 13);
   else if (P.age >= 1 && !n('guild')) build('guild', home, 4, 14);
   else if (n('granary') < cities.length && n('farm') >= 3 && workers.length > 13 && P.ai > 1) build('granary', null, 3, 12);
@@ -72,7 +72,10 @@ export function aiThink(S, P) {
   else if (P.age >= 1 && n('tower') < cities.length && P.ai > 1 && rich(S.bcost(P, 'tower'))) build('tower', cities[cities.length - 1], 6, 14);
   else if (P.age >= 2 && n('barracks') < 2 && P.ai > 1) build('barracks', null, 4, 15);
   else if (P.age >= 2 && n('fort') < Math.floor(cities.length / 2) && rich(S.bcost(P, 'fort'))) build('fort', cities[cities.length - 1], 6, 15);
-  else if (P.age >= 6 && !n('airbase')) build('airbase', home, 5, 18);
+  else if (free && P.age >= 1 && n('barracks') < 4) build('barracks', null, 4, 16);
+  else if (free && P.age >= 1 && n('stable') < 2) build('stable', null, 4, 16);
+  else if (free && P.age >= 2 && n('siegeworks') < 2) build('siegeworks', null, 4, 16);
+  else if (P.age >= 6 && n('airbase') < (free ? 2 : 1)) build('airbase', home, 5, 18);
   else if (P.age >= 6 && !n('radar') && P.ai > 1 && rich(S.bcost(P, 'radar'))) build('radar', home, 5, 18);
   else if (P.age >= 6 && !n('silo') && P.ai > 2) build('silo', home, 5, 18);
   else if (P.ai > 1 && P.age >= 1) for (const w of ['pyramids', 'colosseum', 'sophia', 'taj', 'eiffel', 'space']) if (!S.bblock(P, w) && rich(S.bcost(P, w), 1.25)) { build(w, null, 5, 18); break; }
@@ -84,7 +87,7 @@ export function aiThink(S, P) {
   if (cities.length > 1 && cars < cities.length * 2) for (const m of idle('market').slice(0, 1)) if (!m.q.length && rich(S.ucost(P, 'caravan'))) go(['p', m.id, 'caravan', 1]);
 
   // army
-  const cap = P.cap * (1 - .42 * Math.min(1, L.work)) * L.army * (P.age ? 1 : .6), hold = P.ai > 2 && !M.threat && pops > cap * .4 && n('radar') ? (!n('silo') ? S.bcost(P, 'silo') : T > (M.mis || 0) && ready('silo').length ? MC[M.want ??= CONV[0]] : null) : null, // now and then the army waits for a missile
+  const cap = (free ? P.cap - 25 : P.cap * (1 - .42 * Math.min(1, L.work))) * L.army * (P.age ? 1 : .6), hold = P.ai > 2 && !M.threat && pops > cap * .4 && n('radar') ? (!n('silo') ? S.bcost(P, 'silo') : T > (M.mis || 0) && ready('silo').length ? MC[M.want ??= CONV[0]] : null) : null, // now and then the army waits for a missile
     need = u => { const c = S.ucost(P, u); if (hold) for (let r = 0; r < 6; r++) if (c[r] && hold[r] && P.res[r] - c[r] < hold[r]) return false; return save && pops > 6 + P.age * 4 && !(M.threat && pops < cap * .55) ? rich(c) : S.can(P, c); };
   if (pops < cap) {
     const mix = { inf: 0, arch: 0, cav: 0, lcav: 0, aa: 0, siege: 0, ship: 0, fighter: 0, bomber: 0, gunship: 0, ucav: 0, ujet: 0, recon: 0, kamikaze: 0, ew: 0 }; for (const u of army) if (u.type in mix) mix[u.type]++;
