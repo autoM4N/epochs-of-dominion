@@ -119,6 +119,34 @@ function plane(kind, age) {
   return b.geo();
 }
 
+// Drones: slim wings, no cockpit, a sensor ball under the nose
+function drone(kind, age) {
+  const b = new B(), c = 0xb9c0c4, g = 0x7f8a90, eye = 0x1c2329;
+  if (kind === 'ucav' && age < 7) {
+    b.rod(0, 0, .12, .085, .8, c, { rx: 1.57, r2: .07, seg: 8 }).ball(0, .02, .52, .1, c, { seg: 8, sz: 1.3 }).ball(0, -.1, .4, .06, eye, { seg: 6 }).box(0, .04, .05, 2.3, .03, .2, c).box(-.95, .05, .05, .3, .03, .21, W, T).box(.95, .05, .05, .3, .03, .21, W, T);
+    for (const s of [-1, 1]) b.rod(s * .27, .03, -.4, .02, .85, g, { rx: 1.57 }).box(s * .14, .1, -.8, .03, .4, .16, W, { ...T, rz: s * .8 }).rod(s * .45, -.06, .08, .03, .3, dark, { rx: 1.57 });
+    b.rod(0, 0, -.33, .05, .1, dark, { rx: 1.57 }).cyl(0, 0, -.4, .2, .01, 0x4a5055, { rx: 1.57, seg: 12 });
+  } else if (kind === 'ucav') {
+    b.rod(0, 0, .05, .13, 1.4, c, { rx: 1.57, r2: .07, seg: 9 }).ball(0, .04, .72, .14, c, { seg: 9, sz: 1.4 }).ball(0, -.13, .6, .07, eye, { seg: 6 });
+    for (const s of [-1, 1]) { b.box(s * .42, .09, .1, .75, .04, .3, c, { rz: s * .16 }).box(s * 1.15, .15, .06, .85, .035, .24, c).box(s * 1.45, .17, .06, .22, .035, .25, W, T).rod(s * .6, .1, .24, .075, .45, g, { rx: 1.57 }).cyl(s * .6, .1, .48, .19, .01, 0x4a5055, { rx: 1.57, seg: 12 }).box(s * .16, .16, -.62, .035, .46, .22, W, { ...T, rz: -s * .7 }); for (const x of [.35, .8, 1.05]) b.rod(s * x, -.02, .08, .035, .34, dark, { rx: 1.57 }); }
+  } else if (kind === 'ujet') {
+    const m = 0x5a646c; b.box(0, -.02, -.02, .3, .14, .95, m).cone(0, -.23, .62, .16, .46, m, { rx: 1.57, seg: 6 }).box(0, .06, .1, .16, .07, .5, m).box(0, .1, .02, .2, .05, .14, eye);
+    for (const s of [-1, 1]) b.box(s * .42, -.01, -.2, .72, .03, .34, m, { ry: s * .5 }).box(s * .24, .02, .4, .26, .025, .13, m, { ry: s * .4 }).box(s * .17, .16, -.45, .03, .32, .24, W, { ...T, rz: -s * .45 }).box(s * .5, .015, -.24, .2, .02, .2, W, { ...T, ry: s * .5 });
+    b.rod(0, .04, -.53, .075, .1, 0xff9a3c, { rx: 1.57 });
+  } else if (kind === 'recon') {
+    b.rod(0, 0, 0, .07, 1, 0xdfe4e6, { rx: 1.57, r2: .05, seg: 8 }).ball(0, .05, .44, .12, 0xdfe4e6, { seg: 8, sz: 1.3 }).ball(0, -.11, .3, .08, eye, { seg: 7 }).box(0, .05, 0, 2.5, .025, .15, 0xdfe4e6).box(-1.1, .06, 0, .25, .025, .16, W, T).box(1.1, .06, 0, .25, .025, .16, W, T);
+    for (const s of [-1, 1]) b.box(s * .11, .1, -.46, .025, .32, .14, W, { ...T, rz: -s * .7 }); b.cyl(0, 0, -.55, .16, .01, 0x4a5055, { rx: 1.57, seg: 12 });
+  } else {
+    b.box(0, -.02, 0, .2, .09, .3, 0x3d4449).box(0, .07, 0, .12, .03, .18, W, T).rod(0, -.07, .1, .045, .3, 0x8a3b2c, { rx: 1.57 }).ball(0, -.02, .19, .045, eye, { seg: 6 });
+    for (const x of [-1, 1]) for (const z of [-1, 1]) b.rod(x * .16, .04, z * .16, .014, .32, dark, { rx: 1.57, ry: x * z * .785 }).cyl(x * .27, .05, z * .27, .02, .06, dark).cyl(x * .27, .11, z * .27, .15, .008, 0x6a7277, { seg: 12 });
+  }
+  return b.geo();
+}
+function jammer() {
+  const b = new B(), c = 0x5b6350; b.box(0, .15, 0, .48, .14, 1.15, c).box(0, .29, .4, .44, .27, .3, c).box(0, .4, .555, .38, .11, .02, 0x9fd0e0).box(0, .29, -.18, .46, .22, .7, 0x4d5445).box(0, .51, -.42, .3, .02, .16, W, T);
+  for (const x of [-.24, .24]) for (const z of [-.42, -.16, .16, .42]) wheel(b, x, .12, z, .12, 0x1e1e1e, .08);
+  b.cyl(0, .51, -.08, .06, .16, dark).box(0, .63, -.06, .5, .34, .07, 0x39434a, { rx: -.25 }); for (const x of [-.16, 0, .16]) for (const y of [.72, .86]) b.box(x, y, -.02, .11, .09, .05, 0x58d0e8, { rx: -.25 }); b.rod(.18, .8, -.42, .008, .6, dark).rod(-.18, .8, -.42, .008, .6, dark); return b.geo();
+}
 function lightcav(age) {
   const b = new B();
   if (age < 5) {
@@ -152,9 +180,9 @@ function fishboat(age) {
 export const tierOf = a => a < 2 ? 0 : a === 2 ? 1 : a < 5 ? 2 : a === 5 ? 3 : 4;
 export function unitGeo(type, age) {
   const t = tierOf(age); if (type === 'cav' && age > 4) { const b = new B(); tank(b, [1, 1.12, 1.18][age - 5], age - 2); return b.geo(); }
-  switch (type) { case 'citizen': case 'inf': case 'arch': return human(type, t); case 'scout': case 'cav': return mounted(type, t); case 'siege': return siege(t, Math.max(1, age)); case 'supply': case 'caravan': return cart(type, t); case 'ship': return ship(age); case 'fighter': case 'bomber': return plane(type, age); case 'transport': return transport(age); case 'gunship': return gunship(age); case 'general': return general(t); case 'lcav': return lightcav(age); case 'aa': return aaGun(age); case 'spy': return spyGeo(age); case 'fishboat': return fishboat(age); }
+  switch (type) { case 'citizen': case 'inf': case 'arch': return human(type, t); case 'scout': case 'cav': return mounted(type, t); case 'siege': return siege(t, Math.max(1, age)); case 'supply': case 'caravan': return cart(type, t); case 'ship': return ship(age); case 'fighter': case 'bomber': return plane(type, age); case 'transport': return transport(age); case 'gunship': return gunship(age); case 'general': return general(t); case 'lcav': return lightcav(age); case 'aa': return aaGun(age); case 'spy': return spyGeo(age); case 'fishboat': return fishboat(age); case 'ucav': case 'ujet': case 'recon': case 'kamikaze': return drone(type, age); case 'ew': return jammer(); }
 }
-export const unitKey = (type, age) => type + (type === 'lcav' || type === 'aa' || type === 'fishboat' || type === 'spy' || (type === 'cav' && age > 4) || type === 'siege' || type === 'ship' || type === 'fighter' || type === 'bomber' ? 'a' + age : type === 'transport' ? 't' + (age < 5 ? 0 : 1) : 't' + tierOf(age));
+export const unitKey = (type, age) => type + (type === 'lcav' || type === 'aa' || type === 'fishboat' || type === 'spy' || type === 'ucav' || (type === 'cav' && age > 4) || type === 'siege' || type === 'ship' || type === 'fighter' || type === 'bomber' ? 'a' + age : type === 'transport' ? 't' + (age < 5 ? 0 : 1) : 't' + tierOf(age));
 
 // ---------- buildings: three eras (0 ancient, 1 medieval, 2 industrial) ----------
 const ERA = [{ wall: 0xe2c79a, wall2: 0xcfae7d, roof: 0xb5603a, trim: 0x8a5a32, stone: 0xcdbb98 }, { wall: 0xeee2c8, wall2: 0xb9b2a4, roof: 0x8f3f2c, trim: 0x5b3a22, stone: 0xa9a598 }, { wall: 0xb9674a, wall2: 0xc9ccc9, roof: 0x4c545c, trim: 0x33383d, stone: 0x9aa0a2 }];
@@ -211,6 +239,7 @@ function buildingModel(type, age) {
       flag(b, 1.5, e === 1 ? 1.35 : 1.6, -1.1, 1.3); break;
     case 'oilwell': pad(1.8, 1.8, 0x4a4640, .06); for (const x of [-1, 1]) for (const z of [-1, 1]) b.rod(x * .3, 1, z * .3, .035, 2.05, dark, { rz: x * .17, rx: -z * .17 }); for (const y of [.5, 1, 1.5]) b.box(0, y, 0, .95 - y * .35, .04, .95 - y * .35, dark); b.box(0, 1.95, 0, .3, .2, .3, W, T).box(.55, .06, .6, .5, .4, .4, 0x7d5a3a).cyl(-.6, .06, .55, .22, .5, 0x8f979b); break;
     case 'airbase': pad(4.9, 4.9, 0x70757a, .05); b.box(1, .05, 0, 1.1, .02, 4.7, 0x3d4247); for (let i = -4; i < 5; i++) b.box(1, .07, i * .5, .08, .01, .25, 0xf4f4f4); for (const z of [-1.4, .5]) b.cyl(-1.25, 0, z, .85, 1.6, 0x8a949c, { rz: 1.57, seg: 12 }).box(-1.25, .05, z, 1.5, .02, 1.5, dark); b.box(-1.2, 0, 1.9, .7, 1.3, .7, 0xd9d5c8).box(-1.2, 1.3, 1.9, .95, .4, .95, 0x8fc6dc).box(-1.2, 1.7, 1.9, 1, .08, 1, W, T).rod(-1.2, 2.1, 1.9, .02, .8, dark); break;
+    case 'radar': pad(2.9, 2.9, 0x7c8288, .08); b.box(-.75, .08, -.8, 1.1, .7, .9, 0xd9d5c8).box(-.75, .78, -.8, 1.2, .07, 1, 0x4c545c).box(-.75, .35, -.34, .7, .2, .02, 0x8fc6dc).cyl(0, .08, 0, .5, 1.3, 0xc9ccc9, { r2: .34, seg: 10 }).cyl(0, 1.38, 0, .42, .1, dark, { seg: 10 }); { const R = { p: 11, pv: 0 }; b.box(0, 1.48, 0, .2, .3, .2, dark, R).box(0, 1.62, .16, 1.9, .8, .08, 0x8a949c, { ...R, rx: -.2 }).box(0, 1.7, .22, 1.7, .1, .04, W, { ...T, ...R }).box(0, 2.1, .14, 1.7, .1, .04, W, { ...T, ...R }).box(0, 1.65, -.3, .3, .3, .4, 0x5a6066, R); } b.ball(.95, .08, .9, .36, 0xf0f0f0, { half: 1, seg: 10 }).rod(-1.1, 1.3, .9, .02, 2.4, dark); flag(b, 1.15, .08, -1.1, 1); break;
     case 'silo': pad(2.9, 2.9, 0x7c8288, .12); b.cyl(0, .1, 0, 1, .2, 0x4a4f54, { seg: 12 }).cyl(0, .28, 0, .75, .04, 0x1a1a1a, { seg: 12 }).cyl(0, 0, 0, .28, 1.1, 0xe8e8e8, { seg: 10 }).cone(0, 1.1, 0, .28, .5, W, { ...T, seg: 10 }); for (let i = 0; i < 4; i++) b.box(Math.cos(i * 1.571) * 1.2, .1, Math.sin(i * 1.571) * 1.2, .25, .5, .25, 0xf0b51f); b.box(1, .1, -1, .6, .5, .6, 0xc9ccc9); break;
     case 'pyramids': pad(4.9, 4.9, 0xdcc48c, .04); b.hip(-.5, 0, -.5, 3.6, 2.7, 3.6, 0xe6c983).hip(1.45, 0, 1.3, 1.7, 1.25, 1.7, 0xdcbd76).hip(-1.4, 0, 1.75, 1.2, .9, 1.2, 0xd6b66e).hip(-.5, 2.35, -.5, .5, .38, .5, 0xffe9a8); b.box(.3, 0, 1.9, .3, .25, .7, 0xcfae68).box(.3, .15, 2.25, .22, .3, .2, 0xcfae68); break;
     case 'colosseum': pad(4.9, 4.9, 0xcdbb98, .05); for (let r = 0; r < 3; r++) for (let i = 0; i < 20; i++) { if (r === 2 && i > 5 && i < 11) continue; const a = i / 20 * 6.283, R = 2.1 - r * .04; b.box(Math.cos(a) * R, r * .6, Math.sin(a) * R, .2, .6, .26, 0xe4d3ad, { ry: -a }).box(Math.cos(a + .157) * R, r * .6 + .45, Math.sin(a + .157) * R, .22, .15, .5, 0xd8c39a, { ry: -a - .157 }); } b.cyl(0, 0, 0, 1.9, .9, 0xc9b48a, { seg: 20, r2: 1.9 }).cyl(0, .9, 0, 1.25, .02, 0xe5cf94, { seg: 20 }); flag(b, 2.1, 1.8, 0, .7); flag(b, -2.1, 1.2, 0, .7); break;
@@ -221,7 +250,7 @@ function buildingModel(type, age) {
   }
   return b.geo();
 }
-const ONE = { farm: 1, pyramids: 1, colosseum: 1, sophia: 1, taj: 1, eiffel: 1, space: 1, airbase: 1, silo: 1, oilwell: 1 };
+const ONE = { farm: 1, pyramids: 1, colosseum: 1, sophia: 1, taj: 1, eiffel: 1, space: 1, airbase: 1, silo: 1, oilwell: 1, radar: 1 };
 export const bldKey = (type, age) => type + (type === 'city' ? 'a' + age : ONE[type] ? '' : 'e' + eraOf(age));
 export const bldGeo = (type, age) => buildingModel(type, age);
 
@@ -238,6 +267,10 @@ export function propGeo(kind) {
   else if (kind === 'rare') { b.ball(0, .2, 0, .42, W, { ...T, ico: 0 }).ball(.42, .12, .2, .24, W, { ...T, ico: 0 }).ball(-.36, .12, .3, .28, W, { ...T, ico: 0 }).ball(.1, .1, -.42, .22, W, { ...T, ico: 0 }); }
   else if (kind === 'oil') b.cyl(0, -.06, 0, .85, .08, 0x15120f, { seg: 11, r2: .7 }).cyl(.6, -.06, .5, .35, .07, 0x1d1813, { seg: 9 }).ball(-.4, .02, .3, .13, 0x2b2520, { half: 1 }).ball(.2, .02, -.2, .1, 0x2b2520, { half: 1 });
   else if (kind === 'missile') b.rod(0, 0, 0, .16, 1.4, 0xf0f0f0, { rx: 1.57, seg: 9 }).cone(0, -.2, .9, .16, .4, W, { ...T, rx: 1.57, seg: 9 }).box(0, 0, -.6, .55, .03, .25, dark).box(0, -.26, -.6, .03, .55, .25, dark);
+  else if (kind === 'srbm') b.rod(0, 0, 0, .13, .9, 0xc9cdb8, { rx: 1.57, seg: 9 }).cone(0, -.17, .62, .13, .34, W, { ...T, rx: 1.57, seg: 9 }).box(0, 0, -.38, .42, .03, .16, dark).box(0, -.21, -.38, .03, .42, .16, dark);
+  else if (kind === 'cruise') b.rod(0, 0, 0, .1, 1.2, 0xaab4ba, { rx: 1.57, seg: 9 }).ball(0, 0, .6, .1, W, { ...T, seg: 8, sz: 1.5 }).box(0, .02, .05, 1.15, .025, .18, 0xaab4ba).box(0, 0, -.52, .4, .025, .13, dark).box(0, 0, -.52, .025, .28, .13, dark).box(0, -.16, -.2, .12, .09, .3, dark);
+  else if (kind === 'mrbm') b.rod(0, 0, -.2, .17, 1, 0xe4e4dc, { rx: 1.57, seg: 9 }).rod(0, 0, .5, .13, .5, W, { ...T, rx: 1.57, seg: 9 }).cone(0, -.2, .95, .13, .4, dark, { rx: 1.57, seg: 9 }).box(0, 0, -.62, .55, .03, .2, dark).box(0, -.27, -.62, .03, .55, .2, dark);
+  else if (kind === 'hyper') b.rod(0, 0, -.25, .13, .9, 0x3a4148, { rx: 1.57, seg: 9 }).cone(0, -.45, .65, .13, .9, W, { ...T, rx: 1.57, seg: 4 }).box(0, 0, .2, .46, .025, .5, 0x3a4148).box(0, 0, -.62, .5, .03, .2, 0x3a4148).box(0, -.2, -.62, .03, .4, .2, 0x3a4148);
   else if (kind === 'arrow') b.rod(0, 0, 0, .015, .5, 0xe8d9b8, { rx: 1.57 }).cone(0, -.03, .27, .03, .08, iron, { rx: 1.57, seg: 4 });
   else if (kind === 'ball') b.ball(0, 0, 0, .1, 0x2b2b2b, { seg: 6 });
   else if (kind === 'shell') b.rod(0, 0, 0, .045, .7, 0xffd070, { rx: 1.57, seg: 5 });

@@ -24,12 +24,13 @@ Anyone with the address can play and see open matches. Use Cloudflare Access to 
 
 ## What is in it
 
-- Eight ages, eight nations, thirteen unit lines, eighteen buildings, six wonders, nine research lines
+- Eight ages, fourteen nations, twenty-two kinds of unit, six wonders, nine research lines
 - National borders, attrition, supply wagons, city capture, trade caravans, a market with moving prices
 - Land, sea and air units. Armies cross water on transports once you own a dock
 - Units change how they fight with the ages: cavalry becomes tanks that fire on the move, spearmen become riflemen
 - Generals, unit ranks, patrols, stand ground and continuous training
-- Missiles and the Armageddon Clock
+- Strike, recon and kamikaze drones, unmanned jets, electronic warfare vehicles and radar stations, with real equipment names for several nations
+- Five kinds of missile from short range to intercontinental, air defense that can shoot them down, and the Armageddon Clock for the nuclear one
 - Skirmish against 1 to 7 computer players at four difficulty levels, on five map types
 - An eight-mission campaign, saved in the browser
 - Multiplayer for 2 to 8 players: versus, teams, or together against computers
@@ -38,7 +39,7 @@ Anyone with the address can play and see open matches. Use Cloudflare Access to 
 
 | File | Role |
 | --- | --- |
-| `public/js/data.js` | Units, buildings, ages, nations, missions. Balance changes go here. `EVO` holds what each age changes about a unit |
+| `public/js/data.js` | Units, buildings, ages, nations, missions. Balance changes go here. `EVO` holds what each age changes about a unit, `MISSILES` the missiles, `ALIAS` and `MISSILE_ALIAS` the real equipment names per nation |
 | `public/js/sim.js` | The deterministic game rules. Changes only through `cmd()` and `step()` |
 | `public/js/ai.js` | Computer players. They use the same commands as people |
 | `public/js/mapgen.js` | Map generation from a seed |
@@ -52,4 +53,4 @@ Rule for `sim.js`, `ai.js` and `mapgen.js`: no `Math.random`, `Math.sin`, dates 
 
 ## Tests
 
-`./tests/run.sh` runs everything in parallel with the JavaScript engine that ships with macOS (about 30 seconds). `tests/units.test.js` checks that every unit fights the way its age looks. `tests/pace.js` prints how fast computer players develop, which helps when changing balance.
+`./tests/run.sh` runs everything in parallel with the JavaScript engine that ships with macOS (about 30 seconds). `tests/units.test.js` checks that every unit fights the way its age looks. `tests/modern.test.js` covers drones, radar, missiles and their Turkish texts. `tests/pace.js` prints how fast computer players develop, which helps when changing balance.

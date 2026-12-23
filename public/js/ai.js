@@ -1,5 +1,6 @@
 // Computer players. They use the same commands as humans and only the simulation's own random source.
-import { UNITS, BUILDINGS, TECHS, GOVS, GOV_AGE, GOV_COST } from './data.js';
+import { UNITS, BUILDINGS, TECHS, GOVS, GOV_AGE, GOV_COST, MISSILES, cost as price } from './data.js';
+const CONV = Object.keys(MISSILES).filter(k => k !== 'nuke'), MC = {}; for (const k in MISSILES) MC[k] = price(MISSILES[k].cost);
 
 const D = [null, { work: .6, army: .45, wave: 14, gap: 3400 }, { work: .85, army: .75, wave: 22, gap: 2300 }, { work: 1, army: 1, wave: 28, gap: 1500 }, { work: 1.1, army: 1, wave: 30, gap: 1000 }];
 
@@ -72,7 +73,8 @@ export function aiThink(S, P) {
   else if (P.age >= 2 && n('barracks') < 2 && P.ai > 1) build('barracks', null, 4, 15);
   else if (P.age >= 2 && n('fort') < Math.floor(cities.length / 2) && rich(S.bcost(P, 'fort'))) build('fort', cities[cities.length - 1], 6, 15);
   else if (P.age >= 6 && !n('airbase')) build('airbase', home, 5, 18);
-  else if (P.age >= 7 && !n('silo') && P.ai > 2) build('silo', home, 5, 18);
+  else if (P.age >= 6 && !n('radar') && P.ai > 1 && rich(S.bcost(P, 'radar'))) build('radar', home, 5, 18);
+  else if (P.age >= 6 && !n('silo') && P.ai > 2) build('silo', home, 5, 18);
   else if (P.ai > 1 && P.age >= 1) for (const w of ['pyramids', 'colosseum', 'sophia', 'taj', 'eiffel', 'space']) if (!S.bblock(P, w) && rich(S.bcost(P, w), 1.25)) { build(w, null, 5, 18); break; }
   function expand() {
     let best = null, bs = -1e9; for (let k = 0; k < 60; k++) { const x = 6 + S.R.int(S.N - 12), y = 6 + S.R.int(S.N - 12); if (S.canPlace(me, 'city', x, y)) continue; const c = nearest(cities, x, y), d = Math.sqrt(c[1]); if (d > 46) continue; if (S.cfg.map === 'islands' && !S.clear(c[0].x, c[0].y + 3.2, x, y, 1, 4) && d > 26) continue; let s = -d; for (const q of S.players) if (q.i !== me && !q.dead) { const ex = q.cx - x, ey = q.cy - y; if (ex * ex + ey * ey < 700) s -= 30; } for (const r of S.rares) if ((r.x - x) * (r.x - x) + (r.y - y) * (r.y - y) < 200) s += 5; for (const o of S.oil) if ((o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 160) s += 3; if (s > bs) { bs = s; best = [x, y]; } }
@@ -82,18 +84,19 @@ export function aiThink(S, P) {
   if (cities.length > 1 && cars < cities.length * 2) for (const m of idle('market').slice(0, 1)) if (!m.q.length && rich(S.ucost(P, 'caravan'))) go(['p', m.id, 'caravan', 1]);
 
   // army
-  const cap = P.cap * (1 - .42 * Math.min(1, L.work)) * L.army * (P.age ? 1 : .6), need = u => { const c = S.ucost(P, u); return save && pops > 6 + P.age * 4 && !(M.threat && pops < cap * .55) ? rich(c) : S.can(P, c); };
+  const cap = P.cap * (1 - .42 * Math.min(1, L.work)) * L.army * (P.age ? 1 : .6), hold = P.ai > 2 && !M.threat && pops > cap * .4 && n('radar') ? (!n('silo') ? S.bcost(P, 'silo') : T > (M.mis || 0) && ready('silo').length ? MC[M.want ??= CONV[0]] : null) : null, // now and then the army waits for a missile
+    need = u => { const c = S.ucost(P, u); if (hold) for (let r = 0; r < 6; r++) if (c[r] && hold[r] && P.res[r] - c[r] < hold[r]) return false; return save && pops > 6 + P.age * 4 && !(M.threat && pops < cap * .55) ? rich(c) : S.can(P, c); };
   if (pops < cap) {
-    const mix = { inf: 0, arch: 0, cav: 0, lcav: 0, aa: 0, siege: 0, ship: 0, fighter: 0, bomber: 0, gunship: 0 }; for (const u of army) if (u.type in mix) mix[u.type]++;
+    const mix = { inf: 0, arch: 0, cav: 0, lcav: 0, aa: 0, siege: 0, ship: 0, fighter: 0, bomber: 0, gunship: 0, ucav: 0, ujet: 0, recon: 0, kamikaze: 0, ew: 0 }; for (const u of army) if (u.type in mix) mix[u.type]++;
     // answer what the nearest rival fields
     const foe = foeCity(S, P, home), seen = { inf: 0, arch: 0, cav: 0, armor: 0 }; if (foe && P.ai > 1) for (const e of S.ents) if (e.p === foe.p && !e.b && S.cls(e) in seen) seen[S.cls(e)]++; const all = seen.inf + seen.arch + seen.cav + seen.armor + 6, wi = 1.2 + (seen.cav + seen.armor * 1.5 - seen.inf * .5) / all * 1.6, wc = .5 + (seen.arch - seen.inf * .4) / all * .8;
     for (const b of idle('barracks')) { const u = mix.inf <= mix.arch * wi ? 'inf' : 'arch'; if (need(u)) { go(['p', b.id, u, P.age > 2 ? 2 : 1]); mix[u]++; } }
     for (const b of idle('stable')) { const u = mix.lcav * 1.7 < mix.cav + 1 ? 'lcav' : 'cav'; if (mix.cav + mix.lcav < (mix.inf + mix.arch) * wc + 1.5 && need(u)) { go(['p', b.id, u, 1]); mix[u]++; } }
-    let air = 0; if (P.age >= 5) for (const e of S.ents) if (!e.b && UNITS[e.type].dom === 3 && S.war(me, e.p)) air++;
-    for (const b of idle('siegeworks')) { if (air && mix.aa < Math.min(6, 1 + air / 2) && need('aa')) { go(['p', b.id, 'aa', 1]); mix.aa++; continue; } if (!sup && need('supply') && pops > 10) go(['p', b.id, 'supply', 1]); else if (mix.siege < 2 + pops / 14 && need('siege')) go(['p', b.id, 'siege', 1]); }
+    let air = 0, un = 0; if (P.age >= 5) for (const e of S.ents) if (!e.b && UNITS[e.type].dom === 3 && S.war(me, e.p)) { air++; if (UNITS[e.type].un) un++; }
+    for (const b of idle('siegeworks')) { if (air && mix.aa < Math.min(6, 1 + air / 2) && need('aa')) { go(['p', b.id, 'aa', 1]); mix.aa++; continue; } if (P.age > 6 && un > 3 && !mix.ew && P.ai > 1 && need('ew')) { go(['p', b.id, 'ew', 1]); mix.ew++; continue; } if (P.age > 6 && sup && mix.siege > 1 && mix.kamikaze < 4 && T > (M.kam || 0) && need('kamikaze')) { M.kam = T + 500; go(['p', b.id, 'kamikaze', 2]); mix.kamikaze += 2; continue; } if (!sup && need('supply') && pops > 10) go(['p', b.id, 'supply', 1]); else if (mix.siege < 2 + pops / 14 && need('siege')) go(['p', b.id, 'siege', 1]); }
     if (pops > 12 && ready('fort').length && !S.ublock(P, 'general') && need('general') && !army.some(u => u.type === 'general')) { const f = idle('fort')[0]; if (f && !f.q.length) go(['p', f.id, 'general', 1]); }
     for (const b of idle('dock')) if (mix.ship < (S.cfg.map === 'islands' ? 6 : 3) && need('ship')) go(['p', b.id, 'ship', 1]);
-    for (const b of idle('airbase')) { const u = ['fighter', 'gunship', 'bomber'].sort((x, y) => mix[x] - mix[y])[0]; if (mix[u] < 5 && need(u)) go(['p', b.id, u, 1]); }
+    for (const b of idle('airbase')) { if (P.ai > 1 && !mix.recon && mix.fighter && T > (M.rec || 0) && need('recon')) { M.rec = T + 1500; go(['p', b.id, 'recon', 1]); mix.recon++; continue; } const u = ['ucav', 'fighter', 'gunship', 'bomber', ...(P.age > 6 ? ['ujet'] : [])].sort((x, y) => mix[x] - mix[y])[0]; if (mix[u] < 5 && need(u)) go(['p', b.id, u, 1]); }
   }
   if (P.ai > 2 && P.age >= 2 && !spies.length && !S.ublock(P, 'spy') && rich(S.ucost(P, 'spy'), 1.5) && !home.q.length) go(['p', home.id, 'spy', 1]);
   for (const s of spies) if (!s.o && (S.tick + s.id) % 30 === 0) {
@@ -101,10 +104,17 @@ export function aiThink(S, P) {
     if (best) go(['sp', [s.id], best.id]); else if (army.length) { const a = army[S.R.int(army.length)]; go(['m', [s.id], a.x + 1, a.y + 1]); }
   }
   diplomacy(S, P, cities);
-  for (const s of ready('silo')) { if (P.ai > 2 && !s.ammo && !s.q.length && S.arma > 3) go(['k', s.id]); else if (s.ammo && S.arma > 2) { const c = foeCity(S, P, home); if (c) go(['n', s.id, c.x, c.y]); } }
+  for (const s of ready('silo')) {
+    if (P.ai > 2 && !s.q.length) { if (P.age > 6 && !s.mis.nuke && S.arma > 3 && S.can(P, MC.nuke)) go(['k', s.id, 'nuke']); else if (S.tick > (M.mis || 0)) { const k = M.want ??= CONV[0]; if (S.can(P, MC[k])) { go(['k', s.id, k]); const l = CONV.filter(k => P.age >= MISSILES[k].age); M.want = l[S.R.int(l.length)]; M.mis = S.tick + 900; } } }
+    if (s.mis.nuke && S.arma > 2) { const c = foeCity(S, P, home); if (c) go(['n', s.id, c.x, c.y, 'nuke']); }
+    const k = CONV.find(k => s.mis[k]); if (k) { const t = strikeAt(S, me, s, MISSILES[k].range); if (t) go(['n', s.id, t.x, t.y, k]); }
+  }
   defend(S, P, L, army, cities, home, pops, go);
 }
 function nearest(l, x, y) { let b = null, bd = 1e9; for (const e of l) { const d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y); if (d < bd) { bd = d; b = e; } } return [b, bd]; }
+// Best building for a conventional missile: air defense gaps matter less to a computer than what the building does
+const WORTH = { silo: 60, airbase: 45, radar: 40, fort: 35, city: 30, siegeworks: 25, palace: 20, stable: 15 };
+function strikeAt(S, me, s, R) { let b = null, bv = -1e9; for (const e of S.ents) if (e.b && !e.dead && e.hp > 0 && WORTH[e.type] && S.war(me, e.p)) { const d = Math.sqrt((e.x - s.x) * (e.x - s.x) + (e.y - s.y) * (e.y - s.y)); if (d > R) continue; const v = WORTH[e.type] + (1 - e.hp / e.mhp) * 30 - d * .3; if (v > bv) { bv = v; b = e; } } return b; }
 function foeCity(S, P, from) { return nearest(S.ents.filter(e => e.b && e.type === 'city' && S.war(P.i, e.p)), from.x, from.y)[0]; }
 
 function defend(S, P, L, army, cities, home, pops, go) {

@@ -29,7 +29,37 @@ export const UNITS = {
   spy: { names: ['', 'Spy', 'Spy', 'Spy', 'Spy', 'Agent', 'Agent', 'Agent'], cls: 'support', cost: 'w90 k40', hp: 60, dmg: 0, range: 0, rof: 10, spd: 2.7, time: 14, age: 1, from: 'city', pop: 1, r: .32, sight: 12, stealth: 1, limit: 4, desc: 'Invisible to rivals unless near their scouts, spies, towers, forts or cities. Bribes enemy units over to your side.' },
   fishboat: { names: ['Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Fishing Boat', 'Trawler', 'Trawler', 'Trawler'], cls: 'support', cost: 't55', hp: 90, dmg: 0, range: 0, rof: 10, spd: 2.3, time: 10, age: 0, from: 'dock', pop: 1, r: .6, dom: 1, desc: 'Fishes at schools of fish for food. Finds work by itself. Defenseless.' },
   general: { names: ['', '', 'Warlord', 'Marshal', 'Field Marshal', 'General', 'General', 'Supreme Commander'], cls: 'support', cost: 'f150 w150', hp: 190, dmg: 0, range: 0, rof: 10, spd: 3, time: 28, age: 2, from: 'fort', pop: 1, r: .5, limit: 2, desc: 'Nearby troops deal 15% more damage and take 10% less. Can order a forced march.' },
+  // un: no crew, can be jammed. low: ground defenses notice it late. once: destroyed by its own attack
+  ucav: { names: ['', '', '', '', '', '', 'Strike Drone', 'Heavy Strike Drone'], cls: 'drone', cost: 'm80 o50 w60', hp: 50, dmg: 22, range: 6.5, rof: 18, spd: 3.4, time: 17, age: 6, from: 'airbase', pop: 2, r: .8, dom: 3, sight: 13, un: 1, desc: 'Circles high above and hunts tanks and artillery with guided munitions. Helpless against air defense and fighters.' },
+  ujet: { names: ['', '', '', '', '', '', '', 'Unmanned Fighter'], cls: 'ujet', cost: 'm150 o120 w120 k40', hp: 75, dmg: 13, range: 5, rof: 7, spd: 7.5, time: 24, age: 7, from: 'airbase', pop: 2, r: .8, dom: 3, aa: 1, sight: 13, un: 1, low: 1, desc: 'A jet without a pilot. Strikes aircraft and ground targets. Ground defenses notice it late unless a radar station is near.' },
+  recon: { names: ['', '', '', '', '', '', 'Recon Drone', 'Recon Drone'], cls: 'drone', cost: 'm60 o30 w40', hp: 45, dmg: 0, range: 0, rof: 10, spd: 4.5, time: 14, age: 6, from: 'airbase', pop: 1, r: .7, dom: 3, sight: 19, un: 1, limit: 3, desc: 'Unarmed eyes in the sky. Sees very far and reveals spies.' },
+  kamikaze: { names: ['', '', '', '', '', '', '', 'Kamikaze Drone'], cls: 'loiter', cost: 'm45 o15 w30', hp: 22, dmg: 60, range: 1.5, rof: 10, spd: 5.5, time: 8, age: 7, from: 'siegeworks', pop: 1, r: .4, dom: 3, splash: 1.3, un: 1, once: 1, desc: 'Dives into its target and explodes. Cheap and used only once.' },
+  ew: { names: ['', '', '', '', '', '', '', 'Electronic Warfare Vehicle'], cls: 'support', cost: 'm120 w120 k60', hp: 150, dmg: 0, range: 0, rof: 10, spd: 2.5, time: 20, age: 7, from: 'siegeworks', pop: 1, r: .65, mech: 1, sight: 12, limit: 3, desc: 'Jams enemy drones nearby: they fly 40% slower and deal half damage.' },
 };
+// Missiles from the silo. range in tiles (0 = whole map), dmg grows with the age, stop: chance that one air defense unit shoots it down,
+// fly: flight time per tile. Real missile ranges are scaled to the map: under 1000 km, cruise, 1000-3500 km, hypersonic, over 5500 km.
+export const MISSILES = {
+  srbm: { name: 'Short-Range Ballistic Missile', age: 6, cost: 'm220 w150 o80', time: 20, range: 45, dmg: 220, r: 3, stop: .35, fly: .6, arc: 14, desc: 'Cheap and quick to build. Hits troops and buildings near your border.' },
+  cruise: { name: 'Cruise Missile', age: 6, cost: 'm200 w220 o100 k60', time: 22, range: 75, dmg: 300, r: 2, stop: .55, fly: 1.6, arc: 2.5, desc: 'Flies low and hits one spot very hard. Slow, so air defense often stops it.' },
+  mrbm: { name: 'Medium-Range Ballistic Missile', age: 7, cost: 'm350 w300 o180 k150', time: 30, range: 120, dmg: 380, r: 3.5, stop: .25, fly: .7, arc: 20, desc: 'Reaches far behind the front with a heavy warhead.' },
+  hyper: { name: 'Hypersonic Missile', age: 7, cost: 'm450 w450 o200 k350', time: 35, range: 90, dmg: 450, r: 3, stop: .08, fly: .25, arc: 8, desc: 'So fast that air defense almost never stops it.' },
+  nuke: { name: 'Intercontinental Nuclear Missile', age: 7, cost: 'm800 w800 k600 o400', time: 50, range: 0, dmg: 0, r: 8.5, stop: 0, fly: .8, arc: 26, desc: 'Reaches any place on the map and destroys everything near the target. Cannot be stopped.' },
+};
+export const MISSILE_MAX = 3; // of each kind in one silo
+// Real equipment names by nation and age. Only the name changes, never the strength.
+export const ALIAS = {
+  ottomans: { ucav: { 6: 'Bayraktar TB2', 7: 'Bayraktar Akıncı' }, ujet: { 7: 'Bayraktar Kızılelma' }, recon: { 6: 'TUSAŞ Anka', 7: 'TUSAŞ Anka' }, kamikaze: { 7: 'STM Kargu' }, ew: { 7: 'Aselsan KORAL' }, fighter: { 7: 'TUSAŞ KAAN' }, gunship: { 6: 'T129 ATAK', 7: 'T129 ATAK' }, cav: { 7: 'Altay' }, lcav: { 7: 'Tulpar' }, aa: { 6: 'HİSAR', 7: 'SİPER' } },
+  americans: { ucav: { 6: 'MQ-1 Predator', 7: 'MQ-9 Reaper' }, recon: { 6: 'RQ-4 Global Hawk', 7: 'RQ-4 Global Hawk' }, kamikaze: { 7: 'Switchblade' }, fighter: { 7: 'F-35 Lightning II' }, bomber: { 7: 'B-2 Spirit' }, gunship: { 7: 'AH-64 Apache' }, cav: { 7: 'M1 Abrams' } },
+  russians: { ucav: { 6: 'Orion', 7: 'Orion' }, ujet: { 7: 'S-70 Okhotnik' }, kamikaze: { 7: 'Lancet' }, ew: { 7: 'Krasukha-4' }, fighter: { 7: 'Su-57' }, gunship: { 7: 'Ka-52' }, cav: { 7: 'T-90' } },
+  chinese: { ucav: { 7: 'Wing Loong II' }, ujet: { 7: 'GJ-11' }, fighter: { 7: 'J-20' }, gunship: { 7: 'Z-10' } },
+  germans: { cav: { 7: 'Leopard 2' } }, french: { cav: { 7: 'Leclerc' }, fighter: { 7: 'Rafale' } }, british: { cav: { 7: 'Challenger 2' } },
+};
+export const MISSILE_ALIAS = {
+  ottomans: { srbm: 'Bora', cruise: 'SOM', mrbm: 'Cenk', hyper: 'Tayfun Block 4', nuke: 'Yıldırımhan' }, americans: { srbm: 'PrSM', cruise: 'Tomahawk', hyper: 'Dark Eagle', nuke: 'Minuteman III' },
+  russians: { srbm: 'Iskander-M', cruise: 'Kalibr', mrbm: 'Oreshnik', hyper: 'Kinzhal', nuke: 'RS-28 Sarmat' }, chinese: { mrbm: 'DF-21', hyper: 'DF-17', nuke: 'DF-41' },
+  persians: { srbm: 'Zolfaghar', mrbm: 'Shahab-3', hyper: 'Fattah-1' }, british: { cruise: 'Storm Shadow', nuke: 'Trident II D5' }, french: { cruise: 'SCALP', nuke: 'M51' }, germans: { cruise: 'Taurus KEPD 350' },
+};
+export const mname = (k, nation) => MISSILE_ALIAS[nation]?.[k] || MISSILES[k].name;
 // What an age changes beyond strength. Each entry adds to the ones before it, so a unit fights the way it looks.
 export const EVO = {
   scout: { 5: { range: 4, rof: 7, spd: 4.8, mech: 1, desc: 'A fast car with a light gun. Sees far and collects treasure from ruins.' } },
@@ -51,30 +81,34 @@ export const EVO = {
   aa: { 6: { range: 10, rof: 14, dmg: 26, spd: 2.6, desc: 'Guided missiles that bring down aircraft from far away. Cannot fire at ground targets.' }, 7: { range: 11.5 } },
   fishboat: { 5: { spd: 2.8, mech: 1 } }, spy: { 5: { spd: 3.2 } },
   ship: { 5: { range: 8.5, turret: 1, desc: 'Steel warship with turning guns. Sinks transports and shells the coast.' }, 6: { range: 9.5, spd: 2.9 }, 7: { range: 11 } },
+  ucav: { 7: { range: 7.5, dmg: 26, spd: 3.7, r: .95, desc: 'A large twin-engine drone with heavy guided bombs. Helpless against air defense and fighters.' } }, recon: { 7: { sight: 22 } },
 };
 export const PROF = {}; for (const t in UNITS) { let p = UNITS[t]; PROF[t] = []; for (let a = 0; a < 8; a++) PROF[t].push(p = { ...p, ...EVO[t]?.[a] }); }
 // Engines need fuel: extra oil per unit from the given age
 export const FUEL = { cav: [5, 25], ship: [5, 25], siege: [6, 25], lcav: [5, 15], aa: [6, 20] };
 const MODERN = {
-  stable: ['Tank Factory', 'Builds tanks and armored cars.'], granary: ['Food Processing Plant'], smelter: ['Steel Mill'], lumberyard: ['Sawmill'], siegeworks: ['Artillery Works', 'Builds artillery and supply trucks.'], dock: ['Naval Yard'], camp: ['Lumber Mill'], guild: ['Industrial Works'], tower: ['Gun Turret'], market: ['Trade Center', 'Earns wealth, sends out trade trucks and exchanges resources.'],
+  stable: ['Tank Factory', 'Builds tanks and armored cars.'], granary: ['Food Processing Plant'], smelter: ['Steel Mill'], lumberyard: ['Sawmill'], siegeworks: ['Artillery Works', 'Builds artillery, air defense, supply trucks, electronic warfare vehicles and kamikaze drones.'], dock: ['Naval Yard'], camp: ['Lumber Mill'], guild: ['Industrial Works'], tower: ['Gun Turret'], market: ['Trade Center', 'Earns wealth, sends out trade trucks and exchanges resources.'],
 };
 export const bname = (t, age) => age > 4 && MODERN[t]?.[0] || BUILDINGS[t].name, bdesc = (t, age) => age > 4 && MODERN[t]?.[1] || BUILDINGS[t].desc;
-export const CLASS = { worker: 'citizens', inf: 'infantry', arch: 'ranged infantry', cav: 'cavalry', lcav: 'light cavalry', aa: 'anti-aircraft', armor: 'tanks', siege: 'artillery', ship: 'ships', fighter: 'fighters', bomber: 'bombers', heli: 'helicopters', bld: 'buildings', support: 'wagons' };
+export const CLASS = { worker: 'citizens', inf: 'infantry', arch: 'ranged infantry', cav: 'cavalry', lcav: 'light cavalry', aa: 'anti-aircraft', armor: 'tanks', siege: 'artillery', ship: 'ships', fighter: 'fighters', bomber: 'bombers', heli: 'helicopters', drone: 'drones', ujet: 'unmanned jets', loiter: 'kamikaze drones', bld: 'buildings', support: 'wagons' };
 export const RANKS = ['Recruit', 'Veteran', 'Elite', 'Legendary'], RANK_XP = [0, 3, 8, 16];
 // attacker class -> defender class multiplier
 export const VS = {
   worker: { bld: .15 },
   inf: { cav: 1.9, lcav: 1.6, arch: .8, siege: 1.3, bld: .13, armor: 1.45, aa: 1.3 },
-  arch: { inf: 1.5, lcav: .8, cav: .65, siege: .6, bld: .06, fighter: 1.4, bomber: 1.8, armor: .4, heli: 1.4 },
+  arch: { inf: 1.5, lcav: .8, cav: .65, siege: .6, bld: .06, fighter: 1.4, bomber: 1.8, armor: .4, heli: 1.4, drone: 1.5, ujet: 1.2, loiter: 1.8 },
   cav: { arch: 1.9, lcav: 1.5, siege: 2.4, worker: 1.6, support: 1.6, inf: .75, bld: .1, armor: .6, aa: 1.6 },
   lcav: { siege: 1.9, worker: 1.9, support: 1.9, arch: 1.25, aa: 1.6, inf: .7, cav: .7, bld: .08, armor: .5 },
-  aa: { fighter: 3, bomber: 3.4, heli: 3 },
+  aa: { fighter: 3, bomber: 3.4, heli: 3, drone: 3, ujet: 2.6, loiter: 3 },
   armor: { arch: 1.5, lcav: 1.4, siege: 2, worker: 1.4, support: 1.5, cav: 1.3, inf: .85, bld: .45, ship: .7, aa: 1.8 },
   heli: { armor: 2.2, lcav: 1.6, aa: .5, siege: 1.6, ship: 1.2, support: 1.4, arch: .75, bld: .35 },
   siege: { bld: 2.9, inf: .8, cav: .5, ship: 1.2, armor: .7 },
   ship: { bld: 1.1, inf: .8, arch: .8, cav: .8 },
-  fighter: { fighter: 2, bomber: 3.2, heli: 2.8, bld: .1, inf: .8, armor: .6 },
+  fighter: { fighter: 2, bomber: 3.2, heli: 2.8, drone: 3, ujet: 1.4, loiter: 2, bld: .1, inf: .8, armor: .6 },
   bomber: { bld: 2.6, siege: 1.5, ship: 1.4, armor: 1.4, aa: 1.2 },
+  drone: { armor: 1.9, siege: 1.8, lcav: 1.5, support: 1.4, worker: .8, inf: .75, arch: .6, aa: .5, bld: .4 },
+  ujet: { fighter: 1.4, bomber: 2.6, heli: 2.4, drone: 2.6, ujet: 1.3, loiter: 2, armor: 1.3, siege: 1.4, aa: .8, inf: .8, bld: .25 },
+  loiter: { armor: 1.8, siege: 1.7, aa: 1.6, lcav: 1.4, support: 1.4, inf: .8, arch: .8, bld: .7 },
   bld: { siege: .6, ship: .8 }, support: {},
 };
 
@@ -99,8 +133,9 @@ export const BUILDINGS = {
   smelter: { name: 'Smelter', size: 3, cost: 't120 w40', hp: 550, time: 20, age: 1, per: 1, boost: 2, desc: 'Metal gathering +10%. One per city.' },
   palace: { name: 'Palace', size: 4, cost: 't220 m120 w150', hp: 1800, time: 40, age: 1, limit: 1, atk: 1, dmg: 15, range: 8, rof: 10, sight: 13, border: 15, desc: 'Seat of government. Earns taxes, defends itself, extends borders and lets you choose a form of government.' },
   oilwell: { name: 'Oil Derrick', size: 2, cost: 't150 m120', hp: 450, time: 18, age: 5, slots: 3, res: 5, desc: 'Pumps oil. Must be placed on an oil seep.' },
-  airbase: { name: 'Airbase', size: 5, cost: 't250 m300', hp: 900, time: 36, age: 6, desc: 'Launches fighters and bombers.' },
-  silo: { name: 'Missile Silo', size: 3, cost: 'm500 w500 o300', hp: 900, time: 45, age: 7, limit: 2, desc: 'Builds nuclear missiles. Every launch moves the Armageddon Clock.' },
+  airbase: { name: 'Airbase', size: 5, cost: 't250 m300', hp: 900, time: 36, age: 6, desc: 'Launches fighters, bombers, helicopters and drones.' },
+  radar: { name: 'Radar Station', size: 3, cost: 't120 m200 w120', hp: 800, time: 26, age: 6, limit: 3, sight: 24, desc: 'Watches a wide area, reveals spies and low-observable jets, and helps air defense stop missiles.' },
+  silo: { name: 'Missile Silo', size: 3, cost: 'm500 w500 o300', hp: 900, time: 45, age: 6, limit: 2, desc: 'Builds missiles from short range to intercontinental. Every nuclear launch moves the Armageddon Clock.' },
   pyramids: { name: 'The Pyramids', wonder: 1, size: 5, cost: 't350 m250', hp: 2500, time: 80, age: 0, desc: 'Wonder. Food and wealth income +20%.' },
   colosseum: { name: 'The Colosseum', wonder: 1, size: 5, cost: 't600 m450 w250', hp: 2800, time: 90, age: 1, desc: 'Wonder. Population limit +20 and attrition +50%.' },
   sophia: { name: 'Hagia Sophia', wonder: 1, size: 5, cost: 't800 m600 w500', hp: 3000, time: 100, age: 2, desc: 'Wonder. Knowledge +25% and borders +3.' },
@@ -125,7 +160,7 @@ export const CAPS = [170, 240, 320, 410, 510, 620, 740, 900];
 
 export const NATIONS = {
   romans: { name: 'Romans', leader: 'Augustus', blurb: 'Discipline and roads', desc: 'Heavy infantry 15% cheaper and tougher. Borders +2.', cost: { inf: .85 }, hp: { inf: 1.12 }, border: 2 },
-  ottomans: { name: 'Ottomans', leader: 'Mehmed II', blurb: 'The great bombards', desc: 'Siege 20% cheaper with 20% more damage. Captured cities recover instantly.', cost: { siege: .8 }, dmg: { siege: 1.2 }, capture: 1 },
+  ottomans: { name: 'Ottomans', leader: 'Mehmed II', blurb: 'The great bombards', desc: 'Siege 20% cheaper with 20% more damage. Captured cities recover instantly. Drones 15% cheaper.', cost: { siege: .8, ucav: .85, ujet: .85, recon: .85, kamikaze: .85 }, dmg: { siege: 1.2 }, capture: 1 },
   egyptians: { name: 'Egyptians', leader: 'Hatshepsut', blurb: 'Gift of the river', desc: 'Food income +20%. Wonders cost 25% less.', gather: [.2, 0, 0, 0, 0, 0], wonder: .75 },
   mongols: { name: 'Mongols', leader: 'Genghis Khan', blurb: 'The endless steppe', desc: 'Cavalry and tanks 15% cheaper and 12% faster. Immune to half of attrition.', cost: { cav: .85 }, spd: { cav: 1.12 }, tough: .5 },
   british: { name: 'British', leader: 'Elizabeth I', blurb: 'Empire of trade', desc: 'Commerce limits +20%. Ranged infantry and ships deal +12% damage.', cap: 1.2, dmg: { arch: 1.12, ship: 1.12 } },
